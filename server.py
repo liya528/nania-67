@@ -131,10 +131,11 @@ def output_name(orig):
 
 BASE = """
 *{box-sizing:border-box}
+body{font-family:'Mitr',system-ui,sans-serif;background:linear-gradient(160deg,#fde8f4 0%,#f1e6ff 55%,#e6f7f1 100%);background-attachment:fixed;min-height:100vh;color:#6b4a6b}
 button{border:0;cursor:pointer;font-family:inherit}
-.btnp{display:block;width:100%;padding:15px;border-radius:999px;background:linear-gradient(135deg,#ff9ccc,#c9a6ff);color:#fff;font-size:17px;font-weight:600;box-shadow:0 6px 0 #e58ab8;text-decoration:none;text-align:center;margin-top:12px}
+.btnp{display:block;width:100%;padding:15px;border-radius:999px;background:linear-gradient(135deg,#ff9ccc,#c9a6ff);color:#fff;font-size:17px;font-weight:600;box-shadow:0 10px 24px rgba(214,83,154,.3);text-decoration:none;text-align:center;margin-top:12px}
 .btnp:disabled{opacity:.6}
-.card{background:#fff9fc;border-radius:32px;padding:28px 24px;box-shadow:0 12px 0 #f9c6dd,0 20px 40px rgba(200,140,190,.25);border:3px solid #ffd6e8}
+.card{background:#fff9fc;border-radius:32px;padding:28px 24px;box-shadow:0 20px 50px rgba(200,140,190,.25);border:3px solid #ffd6e8}
 .box{margin-top:18px;background:#fff9fc;border-radius:28px;padding:18px;border:3px solid #ffd6e8}
 .qhead{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
 .qhead b{color:#d6539a;font-weight:600;font-size:16px}
