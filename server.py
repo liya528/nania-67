@@ -131,48 +131,66 @@ JOB_PAGE = """
 <link href="https://fonts.googleapis.com/css2?family=Mitr:wght@400;600&display=swap" rel="stylesheet">
 <style>
 *{box-sizing:border-box}
-body{margin:0;min-height:100vh;font-family:"Mitr",system-ui,sans-serif;color:#6b4a6b;
-background:linear-gradient(160deg,#ffe4ef 0%,#f3e8ff 50%,#dff7ee 100%);display:flex;align-items:center;justify-content:center;padding:20px}
-.card{width:100%;max-width:400px;background:#fff9fc;border-radius:32px;padding:30px 24px;text-align:center;box-shadow:0 12px 0 #f9c6dd,0 20px 40px rgba(200,140,190,.25);border:3px solid #ffd6e8}
-h2{margin:8px 0 4px;font-size:22px;color:#d6539a}
-#msg{color:#a583a5;font-size:13px;margin:10px 0 18px;word-break:break-word;min-height:18px}
+body{margin:0;min-height:100vh;font-family:"Mitr",system-ui,sans-serif;color:#6b4a6b;background:linear-gradient(160deg,#ffe4ef 0%,#f3e8ff 50%,#dff7ee 100%);display:flex;align-items:center;justify-content:center;padding:20px;overflow-x:hidden}
+.blob{position:fixed;border-radius:50%;filter:blur(40px);opacity:.5;pointer-events:none}
+.b1{width:260px;height:260px;background:#ffc2e2;top:-60px;left:-80px}
+.b2{width:220px;height:220px;background:#d8c2ff;bottom:-60px;right:-60px}
+.card{position:relative;z-index:1;width:100%;max-width:420px;background:rgba(255,255,255,.88);border-radius:32px;padding:28px 24px;text-align:center;box-shadow:0 20px 50px rgba(200,140,190,.25);border:2px solid #fff}
+h2{margin:6px 0 2px;font-size:22px;color:#d6539a}
+.sub{color:#a583a5;font-size:14px;margin:0 0 18px;min-height:20px}
 .bad{color:#c2185b}
-.bar{height:14px;background:#fde7f3;border-radius:999px;overflow:hidden}
-.bar div{height:100%;width:30%;background:linear-gradient(90deg,#ffb3d9,#c9a6ff,#a8f0d8);border-radius:999px;animation:mv 1.4s ease-in-out infinite}
-@keyframes mv{0%{margin-left:-30%}100%{margin-left:100%}}
-video{width:100%;border-radius:20px;margin-top:14px;background:#000;display:none}
+.ring{width:150px;height:150px;margin:6px auto 4px;border-radius:50%;background:conic-gradient(#ffb3d9 calc(var(--p)*1%),#fde7f3 0);display:flex;align-items:center;justify-content:center;transition:background .4s}
+.ring span{width:118px;height:118px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:600;color:#c46aa6}
+.preview{width:100%;aspect-ratio:16/9;border-radius:20px;background:#fde7f3;margin-top:16px;overflow:hidden;display:none}
+.preview img{width:100%;height:100%;object-fit:cover;display:block}
+video{width:100%;border-radius:20px;margin-top:16px;background:#000;display:none}
+.note{font-size:12px;color:#b59ab5;margin-top:10px}
 a.btn{display:block;padding:15px;border-radius:999px;background:linear-gradient(135deg,#ff9ccc,#c9a6ff);color:#fff;text-decoration:none;font-weight:600;margin-top:18px;box-shadow:0 6px 0 #e58ab8}
-a.back{display:block;margin-top:18px;color:#b07aa8;font-size:14px;text-decoration:none}
+a.back{display:block;margin-top:16px;color:#b07aa8;font-size:14px;text-decoration:none}
 </style></head><body>
+<div class="blob b1"></div><div class="blob b2"></div>
 <div class="card">
-<h2 id="st">กำลังตรวจสอบ...</h2>
-<p id="msg"></p>
-<div class="bar" id="bar"><div></div></div>
+<h2 id="st">กำลังตรวจสอบ</h2>
+<p class="sub" id="msg"></p>
+<div class="ring" id="ring" style="--p:0"><span id="pct">0%</span></div>
+<div class="preview" id="pvbox"><img id="pvimg" alt="" onerror="this.parentNode.style.display='none'"></div>
 <video id="pv" controls playsinline preload="metadata"></video>
+<p class="note" id="note"></p>
 <a class="btn" id="dl" href="#" style="display:none">ดาวน์โหลดวิดีโอ</a>
 <a class="back" href="/">อัปโหลดคลิปใหม่</a>
 </div>
 <script>
 const jid="{{ jid }}";
-const names={pending:"รอคิว (เครื่องประมวลผลจะเริ่มเมื่อพร้อม)",running:"กำลังประมวลผล",done:"เสร็จแล้ว",error:"ไม่สำเร็จ"};
-function show(t,m,bad){document.getElementById('st').textContent=t;const e=document.getElementById('msg');e.textContent=m;e.className=bad?'bad':'';}
+const TITLE={pending:"อยู่ในคิวแล้ว",running:"กำลังทำให้ลื่นขึ้น",done:"เสร็จแล้ว",error:"ไม่สำเร็จ"};
+const $=id=>document.getElementById(id);
+let lastPreview=0;
+function setPct(p){$('ring').style.setProperty('--p',p);$('pct').textContent=p+'%';}
 async function poll(){
   let j;
   try{
-    const r=await fetch('/status/'+jid);
-    if(!r.ok){show('เกิดข้อผิดพลาด','ลองเข้าสู่ระบบใหม่อีกครั้ง',true);document.getElementById('bar').style.display='none';return;}
+    const r=await fetch('/status/'+jid,{cache:'no-store'});
+    if(!r.ok){$('st').textContent='เกิดข้อผิดพลาด';$('msg').textContent='ลองเข้าสู่ระบบใหม่อีกครั้ง';$('msg').className='sub bad';return;}
     j=await r.json();
   }catch(e){setTimeout(poll,5000);return;}
+  $('st').textContent=TITLE[j.status]||j.status;
+  $('msg').textContent=j.status==='pending'?'คลิปของคุณถูกรับแล้ว จะเริ่มเมื่อเครื่องประมวลผลพร้อม':j.msg;
+  $('msg').className=j.status==='error'?'sub bad':'sub';
+  setPct(j.pct||0);
+  if(j.status==='running' && j.has_preview && Date.now()-lastPreview>4000){
+    lastPreview=Date.now();
+    $('pvbox').style.display='block';
+    $('pvimg').src='/preview/'+jid+'?t='+Date.now();
+  }
   if(j.status==='done'){
-    show('เสร็จแล้ว','',false);
-    document.getElementById('bar').style.display='none';
-    const p=document.getElementById('pv');p.src='/stream/'+jid;p.style.display='block';
-    const a=document.getElementById('dl');a.href='/download/'+jid;a.style.display='block';
+    setPct(100);
+    $('ring').style.display='none';$('pvbox').style.display='none';
+    const p=$('pv');p.src='/stream/'+jid;p.style.display='block';
+    const a=$('dl');a.href='/download/'+jid;a.style.display='block';
+    $('msg').textContent='ดูตัวอย่างด้านล่าง หรือกดดาวน์โหลดได้เลย';
     return;
   }
-  if(j.status==='error'){show('ไม่สำเร็จ',j.msg,true);document.getElementById('bar').style.display='none';return;}
-  show(names[j.status]||j.status,j.msg,false);
-  setTimeout(poll,4000);
+  if(j.status==='error'){$('ring').style.display='none';$('pvbox').style.display='none';return;}
+  setTimeout(poll,3000);
 }
 poll();
 </script></body></html>
@@ -209,7 +227,7 @@ def upload():
     input_key = f"uploads/{jid}{ext}"
     s3.upload_fileobj(f.stream, BUCKET, input_key)
     put_job({
-        "id": jid, "status": "pending", "msg": "รอคิว",
+        "id": jid, "status": "pending", "msg": "รอคิว", "pct": 0, "has_preview": False,
         "factor": factor, "input": input_key, "created": time.time(),
         "orig_name": orig,
     })
@@ -232,12 +250,24 @@ def status(jid):
     j = get_job(jid)
     if j is None:
         abort(404)
-    return jsonify(status=j["status"], msg=j["msg"])
+    return jsonify(status=j["status"], msg=j["msg"],
+                   pct=j.get("pct", 0), has_preview=j.get("has_preview", False))
+
+
+@app.route("/preview/<jid>")
+def preview(jid):
+    if not logged_in():
+        abort(403)
+    url = s3.generate_presigned_url(
+        "get_object",
+        Params={"Bucket": BUCKET, "Key": f"previews/{jid}.jpg", "ResponseContentType": "image/jpeg"},
+        ExpiresIn=300,
+    )
+    return redirect(url)
 
 
 @app.route("/stream/<jid>")
 def stream(jid):
-    """ลิงก์สำหรับดูตัวอย่างในเว็บ (เปิดในเบราว์เซอร์ ไม่ดาวน์โหลดทันที)"""
     if not logged_in():
         abort(403)
     j = get_job(jid)
