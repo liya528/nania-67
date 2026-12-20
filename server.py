@@ -5,6 +5,7 @@ import secrets
 import sys
 import time
 import uuid
+from urllib.parse import quote
 
 import boto3
 from botocore.config import Config
@@ -52,6 +53,15 @@ def get_job(jid):
 
 def logged_in():
     return session.get("ok") is True
+
+
+def output_name(orig):
+    """ชื่อไฟล์ดาวน์โหลด เช่น 816703408.118806.mp4 -> naniaflowframe-816703408.118806.mp4"""
+    base = os.path.splitext(orig or "")[0]
+    for ch in '\\/:*?"<>|':
+        base = base.replace(ch, "_")
+    base = "".join(c for c in base if c.isprintable()).strip()[:100] or "video"
+    return f"naniaflowframe-{base}.mp4"
 
 
 PAGE = """
@@ -130,6 +140,7 @@ h2{margin:8px 0 4px;font-size:22px;color:#d6539a}
 .bar{height:14px;background:#fde7f3;border-radius:999px;overflow:hidden}
 .bar div{height:100%;width:30%;background:linear-gradient(90deg,#ffb3d9,#c9a6ff,#a8f0d8);border-radius:999px;animation:mv 1.4s ease-in-out infinite}
 @keyframes mv{0%{margin-left:-30%}100%{margin-left:100%}}
+video{width:100%;border-radius:20px;margin-top:14px;background:#000;display:none}
 a.btn{display:block;padding:15px;border-radius:999px;background:linear-gradient(135deg,#ff9ccc,#c9a6ff);color:#fff;text-decoration:none;font-weight:600;margin-top:18px;box-shadow:0 6px 0 #e58ab8}
 a.back{display:block;margin-top:18px;color:#b07aa8;font-size:14px;text-decoration:none}
 </style></head><body>
@@ -137,6 +148,7 @@ a.back{display:block;margin-top:18px;color:#b07aa8;font-size:14px;text-decoratio
 <h2 id="st">กำลังตรวจสอบ...</h2>
 <p id="msg"></p>
 <div class="bar" id="bar"><div></div></div>
+<video id="pv" controls playsinline preload="metadata"></video>
 <a class="btn" id="dl" href="#" style="display:none">ดาวน์โหลดวิดีโอ</a>
 <a class="back" href="/">อัปโหลดคลิปใหม่</a>
 </div>
@@ -154,7 +166,9 @@ async function poll(){
   if(j.status==='done'){
     show('เสร็จแล้ว','',false);
     document.getElementById('bar').style.display='none';
-    const a=document.getElementById('dl');a.href='/download/'+jid;a.style.display='block';return;
+    const p=document.getElementById('pv');p.src='/stream/'+jid;p.style.display='block';
+    const a=document.getElementById('dl');a.href='/download/'+jid;a.style.display='block';
+    return;
   }
   if(j.status==='error'){show('ไม่สำเร็จ',j.msg,true);document.getElementById('bar').style.display='none';return;}
   show(names[j.status]||j.status,j.msg,false);
@@ -185,7 +199,8 @@ def upload():
     f = request.files.get("video")
     if not f or not f.filename:
         return redirect(url_for("index", err="ไม่พบไฟล์"))
-    ext = os.path.splitext(f.filename)[1].lower()
+    orig = os.path.basename(f.filename)
+    ext = os.path.splitext(orig)[1].lower()
     if ext not in ALLOWED_EXT:
         return redirect(url_for("index", err="รองรับเฉพาะ mp4 หรือ mov"))
     factor = 4 if request.form.get("factor") == "4" else 2
@@ -196,6 +211,7 @@ def upload():
     put_job({
         "id": jid, "status": "pending", "msg": "รอคิว",
         "factor": factor, "input": input_key, "created": time.time(),
+        "orig_name": orig,
     })
     return redirect(url_for("job", jid=jid))
 
@@ -219,8 +235,9 @@ def status(jid):
     return jsonify(status=j["status"], msg=j["msg"])
 
 
-@app.route("/download/<jid>")
-def download(jid):
+@app.route("/stream/<jid>")
+def stream(jid):
+    """ลิงก์สำหรับดูตัวอย่างในเว็บ (เปิดในเบราว์เซอร์ ไม่ดาวน์โหลดทันที)"""
     if not logged_in():
         abort(403)
     j = get_job(jid)
@@ -229,7 +246,26 @@ def download(jid):
     url = s3.generate_presigned_url(
         "get_object",
         Params={"Bucket": BUCKET, "Key": f"outputs/{jid}.mp4",
-                "ResponseContentDisposition": 'attachment; filename="interpolated.mp4"'},
+                "ResponseContentType": "video/mp4",
+                "ResponseContentDisposition": "inline"},
+        ExpiresIn=3600,
+    )
+    return redirect(url)
+
+
+@app.route("/download/<jid>")
+def download(jid):
+    if not logged_in():
+        abort(403)
+    j = get_job(jid)
+    if j is None or j["status"] != "done":
+        abort(404)
+    fname = output_name(j.get("orig_name", ""))
+    url = s3.generate_presigned_url(
+        "get_object",
+        Params={"Bucket": BUCKET, "Key": f"outputs/{jid}.mp4",
+                "ResponseContentType": "video/mp4",
+                "ResponseContentDisposition": f"attachment; filename*=UTF-8''{quote(fname)}"},
         ExpiresIn=3600,
     )
     return redirect(url)
