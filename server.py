@@ -34,21 +34,38 @@ app.secret_key = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
 app.config["MAX_CONTENT_LENGTH"] = MAX_MB * 1024 * 1024
 
 
-def put_job(job):
-    s3.put_object(
-        Bucket=BUCKET,
-        Key=f"jobs/{job['id']}.json",
-        Body=json.dumps(job).encode("utf-8"),
-        ContentType="application/json",
-    )
+def get_json(key):
+    try:
+        return json.loads(s3.get_object(Bucket=BUCKET, Key=key)["Body"].read())
+    except ClientError:
+        return None
 
 
 def get_job(jid):
-    try:
-        obj = s3.get_object(Bucket=BUCKET, Key=f"jobs/{jid}.json")
-        return json.loads(obj["Body"].read())
-    except ClientError:
-        return None
+    return get_json(f"jobs/{jid}.json")
+
+
+def put_job(job):
+    s3.put_object(Bucket=BUCKET, Key=f"jobs/{job['id']}.json",
+                  Body=json.dumps(job).encode("utf-8"), ContentType="application/json")
+
+
+def list_jobs():
+    out = []
+    for page in s3.get_paginator("list_objects_v2").paginate(Bucket=BUCKET, Prefix="jobs/"):
+        for o in page.get("Contents", []):
+            j = get_json(o["Key"])
+            if j:
+                out.append(j)
+    return out
+
+
+def worker_status():
+    w = get_json("worker/status.json") or {}
+    online = time.time() - w.get("ts", 0) < 60
+    return {"online": online,
+            "state": w.get("state", "offline") if online else "offline",
+            "job": w.get("job") if online else None}
 
 
 def logged_in():
@@ -56,7 +73,6 @@ def logged_in():
 
 
 def output_name(orig):
-    """ชื่อไฟล์ดาวน์โหลด เช่น 816703408.118806.mp4 -> naniaflowframe-816703408.118806.mp4"""
     base = os.path.splitext(orig or "")[0]
     for ch in '\\/:*?"<>|':
         base = base.replace(ch, "_")
@@ -105,6 +121,7 @@ button:disabled{opacity:.6}
 <div>แตะเพื่อเลือกคลิป (mp4 หรือ mov ไม่เกิน 100MB)</div>
 <div class="fname" id="fn">ยังไม่ได้เลือกไฟล์</div>
 </label>
+<input type="hidden" name="duration" id="dur">
 <div class="opts">
 <label class="opt"><input type="radio" name="factor" value="2" checked><span>x2</span></label>
 <label class="opt"><input type="radio" name="factor" value="4"><span>x4</span></label>
@@ -117,7 +134,18 @@ button:disabled{opacity:.6}
 <script>
 const v=document.getElementById('v');
 if(v){
-v.addEventListener('change',()=>{document.getElementById('fn').textContent=v.files[0]?v.files[0].name:'ยังไม่ได้เลือกไฟล์';});
+v.addEventListener('change',()=>{
+  const f=v.files[0];
+  document.getElementById('fn').textContent=f?f.name:'ยังไม่ได้เลือกไฟล์';
+  document.getElementById('dur').value='';
+  if(!f) return;
+  const u=URL.createObjectURL(f);
+  const t=document.createElement('video');
+  t.preload='metadata';
+  t.onloadedmetadata=()=>{document.getElementById('dur').value=isFinite(t.duration)?t.duration.toFixed(2):'';URL.revokeObjectURL(u);};
+  t.onerror=()=>URL.revokeObjectURL(u);
+  t.src=u;
+});
 document.getElementById('f').addEventListener('submit',()=>{const b=document.getElementById('b');b.disabled=true;b.textContent='กำลังอัปโหลด...';});
 }
 </script>
@@ -142,31 +170,39 @@ h2{margin:6px 0 2px;font-size:22px;color:#d6539a}
 .bad{color:#c2185b}
 .ring{width:150px;height:150px;margin:6px auto 4px;border-radius:50%;background:conic-gradient(#ffb3d9 calc(var(--p)*1%),#fde7f3 0);display:flex;align-items:center;justify-content:center;transition:background .4s}
 .ring span{width:118px;height:118px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:600;color:#c46aa6}
-.pvbtn{width:100%;padding:14px;margin-top:16px;border:2px solid #e9d5ff;border-radius:999px;background:#fff;color:#9b6bb8;font-size:16px;font-weight:600;font-family:inherit;cursor:pointer}
+.pvbtn{width:100%;padding:14px;margin-top:16px;border:2px solid #e9d5ff;border-radius:999px;background:#fff;color:#9b6bb8;font-size:16px;font-weight:600;font-family:inherit;cursor:pointer;box-shadow:none}
 .pvbtn:disabled{opacity:.45;cursor:not-allowed}
 a.btn{display:block;padding:15px;border-radius:999px;background:linear-gradient(135deg,#ff9ccc,#c9a6ff);color:#fff;text-decoration:none;font-weight:600;margin-top:12px;box-shadow:0 6px 0 #e58ab8}
 a.back{display:block;margin-top:16px;color:#b07aa8;font-size:14px;text-decoration:none}
-
+.qbox{margin-top:18px;text-align:left;background:#fff;border-radius:22px;padding:14px 14px 6px;border:2px solid #fde7f3}
+.qhead{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
+.qhead b{color:#d6539a;font-weight:600}
+.wk{font-size:12px;padding:4px 10px;border-radius:999px;white-space:nowrap}
+.wk.on{background:#dff7ee;color:#2e8b6a}
+.wk.off{background:#ffe0ea;color:#c2185b}
+ul{list-style:none;margin:0;padding:0;max-height:240px;overflow:auto}
+li{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 6px;border-bottom:1px solid #fdf0f7;font-size:13px}
+li.me{background:#fff0f7;border-radius:12px}
+.qi{display:flex;flex-direction:column;min-width:0}
+.qn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:220px}
+.qm{font-size:11px;color:#b59ab5}
+li button{width:auto;border:0;background:#ffe0ea;color:#c2185b;border-radius:999px;padding:5px 12px;font-family:inherit;cursor:pointer;font-size:12px;box-shadow:none}
+.empty{color:#b59ab5;justify-content:center}
 .panel{background:#fff9fc;border-radius:28px;border:2px solid #fff;box-shadow:0 20px 50px rgba(200,140,190,.25);overflow:hidden;display:flex;flex-direction:column}
 .phead{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid #fde7f3}
 .phead b{color:#d6539a;font-size:16px;font-weight:600}
-.phead button{border:0;background:#fde7f3;color:#c46aa6;border-radius:999px;padding:6px 14px;font-family:inherit;cursor:pointer}
+.phead button{width:auto;border:0;background:#fde7f3;color:#c46aa6;border-radius:999px;padding:6px 14px;font-family:inherit;cursor:pointer;box-shadow:none}
 .pbody{flex:1;display:flex;align-items:center;justify-content:center;background:#fde7f3;min-height:200px;padding:12px}
 .pbody img,.pbody video{max-width:100%;max-height:70vh;border-radius:16px;display:none;background:#000}
 .pnote{font-size:12px;color:#b59ab5;margin:0;padding:10px 16px;text-align:center}
-
-/* คอมพิวเตอร์: แผงขยายออกทางขวา ทำให้กรอบเลื่อนไปทางซ้าย */
 @media (min-width:900px){
   .panel{width:0;opacity:0;margin-left:0;transition:width .45s cubic-bezier(.2,.8,.2,1),opacity .3s,margin .45s;min-width:0}
   .stage.open .panel{width:440px;opacity:1;margin-left:24px}
   .panel .pbody{min-width:400px}
 }
-/* โทรศัพท์: แผงเลื่อนขึ้นมาจากด้านล่าง */
 @media (max-width:899px){
   .panel{position:fixed;left:0;right:0;bottom:0;top:auto;height:82vh;border-radius:28px 28px 0 0;z-index:10;transform:translateY(105%);transition:transform .45s cubic-bezier(.2,.8,.2,1)}
   .stage.open .panel{transform:translateY(0)}
-  .pbody{align-items:center}
-  .pbody img,.pbody video{max-height:60vh}
 }
 </style></head><body>
 <div class="blob b1"></div><div class="blob b2"></div>
@@ -177,6 +213,10 @@ a.back{display:block;margin-top:16px;color:#b07aa8;font-size:14px;text-decoratio
     <div class="ring" id="ring" style="--p:0"><span id="pct">0%</span></div>
     <button class="pvbtn" id="openPv" disabled>ดูตัวอย่าง</button>
     <a class="btn" id="dl" href="#" style="display:none">ดาวน์โหลดวิดีโอ</a>
+    <div class="qbox">
+      <div class="qhead"><b>คิวงาน</b><span class="wk off" id="wk">กำลังเช็ก</span></div>
+      <ul id="ql"></ul>
+    </div>
     <a class="back" href="/">อัปโหลดคลิปใหม่</a>
   </div>
   <aside class="panel" id="panel">
@@ -192,14 +232,14 @@ a.back{display:block;margin-top:16px;color:#b07aa8;font-size:14px;text-decoratio
 const jid="{{ jid }}";
 const TITLE={pending:"อยู่ในคิวแล้ว",running:"กำลังทำให้ลื่นขึ้น",done:"เสร็จแล้ว",error:"ไม่สำเร็จ"};
 const $=id=>document.getElementById(id);
-let state=null, lastImg=0, videoSet=false;
+let state=null,lastImg=0,videoSet=false,ahead=null;
 function setPct(p){$('ring').style.setProperty('--p',p);$('pct').textContent=p+'%';}
 function openPanel(){$('stage').classList.add('open');refreshPreview(true);}
 function closePanel(){$('stage').classList.remove('open');}
-$('openPv').addEventListener('click',openPanel);
-$('closePv').addEventListener('click',closePanel);
+$('openPv').onclick=openPanel;
+$('closePv').onclick=closePanel;
 function refreshPreview(force){
-  if(!$('stage').classList.contains('open') || !state) return;
+  if(!$('stage').classList.contains('open')||!state) return;
   if(state.status==='done'){
     $('pvimg').style.display='none';
     const v=$('pv');
@@ -209,7 +249,7 @@ function refreshPreview(force){
     return;
   }
   $('pv').style.display='none';
-  if(state.has_preview && (force || Date.now()-lastImg>4000)){
+  if(state.has_preview&&(force||Date.now()-lastImg>4000)){
     lastImg=Date.now();
     $('pvimg').style.display='block';
     $('pvimg').src='/preview/'+jid+'?t='+Date.now();
@@ -227,7 +267,11 @@ async function poll(){
   }catch(e){setTimeout(poll,5000);return;}
   state=j;
   $('st').textContent=TITLE[j.status]||j.status;
-  $('msg').textContent=j.status==='pending'?'คลิปของคุณถูกรับแล้ว จะเริ่มเมื่อเครื่องประมวลผลพร้อม':j.msg;
+  let m=j.msg;
+  if(j.status==='pending'){
+    m=ahead===null?'คลิปของคุณอยู่ในคิวแล้ว':(ahead===0?'คิวถัดไป เครื่องจะเริ่มทันทีที่ว่าง':'ก่อนหน้าคุณอีก '+ahead+' งาน');
+  }
+  $('msg').textContent=m;
   $('msg').className=j.status==='error'?'sub bad':'sub';
   setPct(j.pct||0);
   $('openPv').disabled=!(j.has_preview||j.status==='done');
@@ -236,14 +280,57 @@ async function poll(){
   if(j.status==='done'){
     setPct(100);
     $('dl').href='/download/'+jid;$('dl').style.display='block';
-    $('msg').textContent='เสร็จแล้ว กดดูหรือดาวน์โหลดได้เลย';
-    $('openPv').disabled=false;
     return;
   }
-  if(j.status==='error'){return;}
+  if(j.status==='error') return;
   setTimeout(poll,3000);
 }
+async function loadQueue(){
+  try{
+    const r=await fetch('/queue',{cache:'no-store'});
+    if(!r.ok) return;
+    const q=await r.json();
+    const w=q.worker;
+    const wk=$('wk');
+    wk.textContent=w.online?(w.state==='busy'?'เครื่องออนไลน์ กำลังทำงาน':'เครื่องออนไลน์ พร้อมทำงาน'):'เครื่องปิดอยู่ งานจะรอในคิว';
+    wk.className='wk '+(w.online?'on':'off');
+    const ul=$('ql');
+    ul.innerHTML='';
+    if(!q.items.length){
+      const li=document.createElement('li');li.className='empty';li.textContent='ไม่มีงานในคิว';ul.appendChild(li);
+    }
+    q.items.forEach((it,i)=>{
+      const li=document.createElement('li');
+      if(it.id===jid) li.className='me';
+      const info=document.createElement('div');info.className='qi';
+      const n=document.createElement('span');n.className='qn';n.textContent=(i+1)+'. '+it.name;
+      const s=document.createElement('span');s.className='qm';
+      s.textContent=(it.status==='running'?'กำลังทำ '+it.pct+'%':'รอคิว')+(it.duration?' · '+Math.round(it.duration)+' วินาที':'');
+      info.append(n,s);li.appendChild(info);
+      if(it.mine&&it.status==='pending'){
+        const b=document.createElement('button');b.textContent='ลบคิว';
+        b.onclick=()=>cancelJob(it.id);
+        li.appendChild(b);
+      }
+      ul.appendChild(li);
+    });
+    const idx=q.items.findIndex(x=>x.id===jid);
+    ahead=idx>=0?idx:null;
+  }catch(e){}
+}
+async function cancelJob(id){
+  if(!confirm('ลบคิวนี้ใช่ไหม')) return;
+  const r=await fetch('/cancel/'+id,{method:'POST'});
+  if(r.ok){
+    if(id===jid){location.href='/';}
+    else{loadQueue();}
+  }else{
+    alert('ลบไม่ได้ อาจกำลังประมวลผลอยู่');
+  }
+}
 poll();
+loadQueue();
+setInterval(loadQueue,4000);
 </script></body></html>
 """
 
@@ -273,6 +360,10 @@ def upload():
     if ext not in ALLOWED_EXT:
         return redirect(url_for("index", err="รองรับเฉพาะ mp4 หรือ mov"))
     factor = 4 if request.form.get("factor") == "4" else 2
+    try:
+        duration = round(float(request.form.get("duration") or 0), 2) or None
+    except ValueError:
+        duration = None
 
     jid = uuid.uuid4().hex
     input_key = f"uploads/{jid}{ext}"
@@ -280,8 +371,9 @@ def upload():
     put_job({
         "id": jid, "status": "pending", "msg": "รอคิว", "pct": 0, "has_preview": False,
         "factor": factor, "input": input_key, "created": time.time(),
-        "orig_name": orig,
+        "orig_name": orig, "duration": duration,
     })
+    session["mine"] = (session.get("mine", []) + [jid])[-50:]
     return redirect(url_for("job", jid=jid))
 
 
@@ -292,6 +384,37 @@ def job(jid):
     if get_job(jid) is None:
         abort(404)
     return render_template_string(JOB_PAGE, jid=jid)
+
+
+@app.route("/queue")
+def queue():
+    if not logged_in():
+        abort(403)
+    mine = set(session.get("mine", []))
+    items = [j for j in list_jobs() if j.get("status") in ("pending", "running")]
+    items.sort(key=lambda j: (j.get("status") != "running", j.get("created", 0)))
+    return jsonify(
+        worker=worker_status(),
+        items=[{"id": j["id"], "name": j.get("orig_name", "video"), "status": j["status"],
+                "duration": j.get("duration"), "pct": j.get("pct", 0), "mine": j["id"] in mine}
+               for j in items],
+    )
+
+
+@app.route("/cancel/<jid>", methods=["POST"])
+def cancel(jid):
+    if not logged_in() or jid not in session.get("mine", []):
+        abort(403)
+    j = get_job(jid)
+    if j is None:
+        abort(404)
+    if j.get("status") == "running":
+        return jsonify(ok=False, msg="กำลังประมวลผลอยู่ ลบไม่ได้"), 409
+    s3.delete_objects(Bucket=BUCKET, Delete={"Quiet": True, "Objects": [
+        {"Key": f"jobs/{jid}.json"}, {"Key": j["input"]},
+        {"Key": f"outputs/{jid}.mp4"}, {"Key": f"previews/{jid}.jpg"},
+    ]})
+    return jsonify(ok=True)
 
 
 @app.route("/status/<jid>")
@@ -327,8 +450,7 @@ def stream(jid):
     url = s3.generate_presigned_url(
         "get_object",
         Params={"Bucket": BUCKET, "Key": f"outputs/{jid}.mp4",
-                "ResponseContentType": "video/mp4",
-                "ResponseContentDisposition": "inline"},
+                "ResponseContentType": "video/mp4", "ResponseContentDisposition": "inline"},
         ExpiresIn=3600,
     )
     return redirect(url)
