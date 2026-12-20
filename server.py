@@ -12,10 +12,6 @@ from botocore.config import Config
 from botocore.exceptions import ClientError
 from flask import Flask, abort, jsonify, redirect, render_template_string, request, session, url_for
 
-PASSWORD = os.environ.get("OFF_PASSWORD", "")
-if not PASSWORD:
-    sys.exit("ต้องตั้งค่า OFF_PASSWORD")
-
 BUCKET = os.environ.get("R2_BUCKET", "off-files")
 s3 = boto3.client(
     "s3",
@@ -25,6 +21,23 @@ s3 = boto3.client(
     region_name="auto",
     config=Config(signature_version="s3v4"),
 )
+
+
+def parse_users():
+    users = {}
+    for pair in os.environ.get("USERS", "").split(";"):
+        if "=" in pair:
+            name, pw = pair.split("=", 1)
+            name, pw = name.strip(), pw.strip()
+            if name and pw:
+                users[name] = pw
+    return users
+
+
+USERS = parse_users()
+ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "")
+if not USERS and not ADMIN_PASSWORD:
+    sys.exit("ต้องตั้งค่า USERS หรือ ADMIN_PASSWORD")
 
 ALLOWED_EXT = {".mp4", ".mov"}
 MAX_MB = 100
@@ -69,7 +82,43 @@ def worker_status():
 
 
 def logged_in():
-    return session.get("ok") is True
+    return session.get("user") is not None
+
+
+def is_admin():
+    return session.get("admin") is True
+
+
+def authenticate(pw):
+    if ADMIN_PASSWORD and hmac.compare_digest(pw, ADMIN_PASSWORD):
+        return "admin", True
+    for name, p in USERS.items():
+        if hmac.compare_digest(pw, p):
+            return name, False
+    return None, False
+
+
+def make_rates(all_jobs):
+    rates, allr = {}, []
+    for j in all_jobs:
+        if j.get("status") == "done" and j.get("proc_sec") and j.get("duration"):
+            r = j["proc_sec"] / j["duration"]
+            rates.setdefault(j.get("factor", 2), []).append(r)
+            allr.append(r)
+    return rates, allr
+
+
+def est_seconds(j, rates, allr):
+    dur = j.get("duration") or 60
+    f = j.get("factor", 2)
+    lst = rates.get(f)
+    if lst:
+        ratio = sum(lst) / len(lst)
+    elif allr:
+        ratio = (sum(allr) / len(allr)) * f / 2
+    else:
+        ratio = 0.5 * f
+    return dur * ratio
 
 
 def output_name(orig):
@@ -80,16 +129,105 @@ def output_name(orig):
     return f"naniaflowframe-{base}.mp4"
 
 
+BASE = """
+*{box-sizing:border-box}
+button{border:0;cursor:pointer;font-family:inherit}
+.btnp{display:block;width:100%;padding:15px;border-radius:999px;background:linear-gradient(135deg,#ff9ccc,#c9a6ff);color:#fff;font-size:17px;font-weight:600;box-shadow:0 6px 0 #e58ab8;text-decoration:none;text-align:center;margin-top:12px}
+.btnp:disabled{opacity:.6}
+.card{background:#fff9fc;border-radius:32px;padding:28px 24px;box-shadow:0 12px 0 #f9c6dd,0 20px 40px rgba(200,140,190,.25);border:3px solid #ffd6e8}
+.box{margin-top:18px;background:#fff9fc;border-radius:28px;padding:18px;border:3px solid #ffd6e8}
+.qhead{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
+.qhead b{color:#d6539a;font-weight:600;font-size:16px}
+.wk{font-size:12px;padding:4px 10px;border-radius:999px;white-space:nowrap}
+.wk.on{background:#dff7ee;color:#2e8b6a}
+.wk.off{background:#ffe0ea;color:#c2185b}
+ul{list-style:none;margin:0;padding:0;max-height:260px;overflow:auto}
+li{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 6px;border-bottom:1px solid #fdf0f7;font-size:13px}
+li.mine{background:#fff0f7;border-radius:12px}
+.qi{display:flex;flex-direction:column;min-width:0}
+.qn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:200px}
+.qm{font-size:11px;color:#b59ab5}
+li button{width:auto;background:#ffe0ea;color:#c2185b;border-radius:999px;padding:5px 12px;font-size:12px}
+.empty{color:#b59ab5;justify-content:center}
+.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,140px);padding:12px 22px;border-radius:999px;color:#fff;transition:transform .35s;z-index:99;font-size:15px}
+.toast.show{transform:translate(-50%,0)}
+.toast.ok{background:#2e8b6a}
+.toast.bad{background:#c2185b}
+"""
+
+COMMON = """
+function toast(msg,ok){
+  let t=document.getElementById('toast');
+  if(!t){t=document.createElement('div');t.id='toast';document.body.appendChild(t);}
+  t.textContent=msg;
+  t.className='toast show '+(ok?'ok':'bad');
+  clearTimeout(window._tt);
+  window._tt=setTimeout(function(){t.className='toast';},2600);
+}
+function fmtSec(s){
+  if(!s) return '-';
+  if(s<60) return Math.round(s)+' วินาที';
+  return Math.floor(s/60)+' นาที '+Math.round(s%60)+' วินาที';
+}
+function setWorker(w){
+  const wk=document.getElementById('wk');
+  if(!wk) return;
+  wk.textContent=w.online?(w.state==='busy'?'เครื่องออนไลน์ กำลังทำงาน':'เครื่องออนไลน์ พร้อมทำงาน'):'เครื่องปิดอยู่ งานจะรอในคิว';
+  wk.className='wk '+(w.online?'on':'off');
+}
+async function cancelJob(id,after){
+  if(!confirm('ยืนยันการลบงานนี้ใช่ไหม? ลบแล้วกู้คืนไม่ได้')) return;
+  try{
+    const r=await fetch('/cancel/'+id,{method:'POST'});
+    const j=await r.json().catch(function(){return {};});
+    if(r.ok){
+      toast('ลบงานเรียบร้อยแล้ว',true);
+      if(after) after(id);
+    }else{
+      toast(j.msg||'ลบไม่สำเร็จ',false);
+    }
+  }catch(e){
+    toast('เชื่อมต่อเซิร์ฟเวอร์ไม่ได้',false);
+  }
+}
+function renderQueue(box,q,opts){
+  opts=opts||{};
+  box.innerHTML='';
+  if(!q.items.length){
+    const li=document.createElement('li');li.className='empty';li.textContent='ตอนนี้ไม่มีงานในคิว';box.appendChild(li);
+  }
+  q.items.forEach(function(it,i){
+    const li=document.createElement('li');
+    if(it.mine) li.className='mine';
+    const info=document.createElement('div');info.className='qi';
+    const n=document.createElement('span');n.className='qn';n.textContent=(i+1)+'. '+it.name;
+    const s=document.createElement('span');s.className='qm';
+    let t=(it.status==='running'?'กำลังทำ '+it.pct+'%':'รอคิว');
+    if(it.duration) t+=' · ยาว '+Math.round(it.duration)+' วินาที';
+    if(it.eta_sec) t+=' · เสร็จประมาณ '+fmtSec(it.eta_sec);
+    if(it.mine) t+=' · ของคุณ';
+    s.textContent=t;
+    info.appendChild(n);info.appendChild(s);
+    li.appendChild(info);
+    if(it.can_delete){
+      const b=document.createElement('button');b.textContent='ลบ';
+      b.onclick=function(){cancelJob(it.id,opts.after);};
+      li.appendChild(b);
+    }
+    box.appendChild(li);
+  });
+}
+"""
+
+
 PAGE = """
 <!doctype html><html lang="th"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>OpenFlowFrames</title>
 <link href="https://fonts.googleapis.com/css2?family=Mitr:wght@400;600&display=swap" rel="stylesheet">
-<style>
-*{box-sizing:border-box}
-body{margin:0;min-height:100vh;font-family:"Mitr",system-ui,sans-serif;color:#6b4a6b;
-background:linear-gradient(160deg,#ffe4ef 0%,#f3e8ff 50%,#dff7ee 100%);display:flex;align-items:center;justify-content:center;padding:20px}
-.card{width:100%;max-width:400px;background:#fff9fc;border-radius:32px;padding:30px 24px;box-shadow:0 12px 0 #f9c6dd,0 20px 40px rgba(200,140,190,.25);border:3px solid #ffd6e8}
+<style>{{ base|safe }}
+body{display:flex;justify-content:center;align-items:flex-start;padding:24px 20px}
+.wrap{width:100%;max-width:400px}
 h1{font-size:24px;margin:0 0 4px;color:#d6539a;text-align:center}
 .sub{color:#a583a5;font-size:14px;margin:0 0 22px;text-align:center}
 label.drop{display:block;border:3px dashed #f5b5d5;border-radius:22px;padding:26px 16px;text-align:center;cursor:pointer;background:#fff;color:#b07aa8}
@@ -100,11 +238,12 @@ label.drop input{display:none}
 .opt span{display:block;text-align:center;padding:12px;border-radius:999px;background:#fff;border:2px solid #e9d5ff;cursor:pointer;font-weight:600;color:#9b6bb8}
 .opt input:checked+span{background:linear-gradient(135deg,#ffb3d9,#d9b8ff);border-color:#ffb3d9;color:#fff}
 input[type=password]{width:100%;padding:14px 16px;border-radius:999px;border:2px solid #f5c6e0;background:#fff;color:#6b4a6b;font-size:16px;margin-bottom:14px;font-family:inherit}
-button{width:100%;padding:15px;border:0;border-radius:999px;background:linear-gradient(135deg,#ff9ccc,#c9a6ff);color:#fff;font-size:17px;font-weight:600;cursor:pointer;box-shadow:0 6px 0 #e58ab8;font-family:inherit}
-button:disabled{opacity:.6}
 .err{background:#ffe0ea;color:#c2185b;padding:10px 14px;border-radius:16px;font-size:14px;margin-bottom:14px}
 .terms{color:#b07aa8;font-size:12px;margin-top:16px;text-align:center;line-height:1.5}
+.nav{display:flex;justify-content:space-between;font-size:13px;margin-top:14px}
+.nav a{color:#b07aa8;text-decoration:none}
 </style></head><body>
+<div class="wrap">
 <div class="card">
 <h1>OpenFlowFrames</h1>
 <p class="sub">เพิ่มเฟรมให้คลิปให้ลื่นขึ้น</p>
@@ -112,7 +251,7 @@ button:disabled{opacity:.6}
 {% if not logged %}
 <form method="post" action="/login">
 <input type="password" name="pw" placeholder="รหัสผ่าน" required>
-<button>เข้าสู่ระบบ</button>
+<button class="btnp">เข้าสู่ระบบ</button>
 </form>
 {% else %}
 <form method="post" action="/upload" enctype="multipart/form-data" id="f">
@@ -126,15 +265,27 @@ button:disabled{opacity:.6}
 <label class="opt"><input type="radio" name="factor" value="2" checked><span>x2</span></label>
 <label class="opt"><input type="radio" name="factor" value="4"><span>x4</span></label>
 </div>
-<button id="b">เริ่มประมวลผล</button>
+<button class="btnp" id="b">เริ่มประมวลผล</button>
 </form>
 <p class="terms">ห้ามอัปโหลดเนื้อหาที่ผิดกฎหมายหรือไม่เหมาะสม ผู้ดูแลมีสิทธิ์ลบไฟล์ได้ทุกเมื่อ<br>ไฟล์จะถูกลบอัตโนมัติหลัง 7 วัน</p>
+<div class="nav">
+{% if admin %}<a href="/admin">หน้าแอดมิน</a>{% else %}<span></span>{% endif %}
+<a href="/logout">ออกจากระบบ</a>
+</div>
 {% endif %}
 </div>
+{% if logged %}
+<div class="box">
+<div class="qhead"><b>คิวงาน</b><span class="wk off" id="wk">กำลังเช็ก</span></div>
+<ul id="ql"></ul>
+</div>
+{% endif %}
+</div>
+<script>{{ common|safe }}</script>
 <script>
 const v=document.getElementById('v');
 if(v){
-v.addEventListener('change',()=>{
+v.addEventListener('change',function(){
   const f=v.files[0];
   document.getElementById('fn').textContent=f?f.name:'ยังไม่ได้เลือกไฟล์';
   document.getElementById('dur').value='';
@@ -142,56 +293,54 @@ v.addEventListener('change',()=>{
   const u=URL.createObjectURL(f);
   const t=document.createElement('video');
   t.preload='metadata';
-  t.onloadedmetadata=()=>{document.getElementById('dur').value=isFinite(t.duration)?t.duration.toFixed(2):'';URL.revokeObjectURL(u);};
-  t.onerror=()=>URL.revokeObjectURL(u);
+  t.onloadedmetadata=function(){document.getElementById('dur').value=isFinite(t.duration)?t.duration.toFixed(2):'';URL.revokeObjectURL(u);};
+  t.onerror=function(){URL.revokeObjectURL(u);};
   t.src=u;
 });
-document.getElementById('f').addEventListener('submit',()=>{const b=document.getElementById('b');b.disabled=true;b.textContent='กำลังอัปโหลด...';});
+document.getElementById('f').addEventListener('submit',function(){const b=document.getElementById('b');b.disabled=true;b.textContent='กำลังอัปโหลด...';});
 }
+async function loadQueue(){
+  const box=document.getElementById('ql');
+  if(!box) return;
+  try{
+    const r=await fetch('/queue',{cache:'no-store'});
+    if(!r.ok) return;
+    const q=await r.json();
+    setWorker(q.worker);
+    renderQueue(box,q,{after:loadQueue});
+  }catch(e){}
+}
+loadQueue();
+setInterval(loadQueue,5000);
 </script>
 </body></html>
 """
+
 
 JOB_PAGE = """
 <!doctype html><html lang="th"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>สถานะงาน</title>
 <link href="https://fonts.googleapis.com/css2?family=Mitr:wght@400;600&display=swap" rel="stylesheet">
-<style>
-*{box-sizing:border-box}
-body{margin:0;min-height:100vh;font-family:"Mitr",system-ui,sans-serif;color:#6b4a6b;background:linear-gradient(160deg,#ffe4ef 0%,#f3e8ff 50%,#dff7ee 100%);display:flex;align-items:center;justify-content:center;padding:20px;overflow-x:hidden}
+<style>{{ base|safe }}
+body{display:flex;align-items:center;justify-content:center;overflow-x:hidden}
 .blob{position:fixed;border-radius:50%;filter:blur(40px);opacity:.5;pointer-events:none}
 .b1{width:260px;height:260px;background:#ffc2e2;top:-60px;left:-80px}
 .b2{width:220px;height:220px;background:#d8c2ff;bottom:-60px;right:-60px}
 .stage{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;width:100%;max-width:860px}
-.card{width:100%;max-width:420px;flex-shrink:0;background:rgba(255,255,255,.88);border-radius:32px;padding:28px 24px;text-align:center;box-shadow:0 20px 50px rgba(200,140,190,.25);border:2px solid #fff}
+.main{width:100%;max-width:420px;flex-shrink:0;text-align:center;background:rgba(255,255,255,.9)}
 h2{margin:6px 0 2px;font-size:22px;color:#d6539a}
 .sub{color:#a583a5;font-size:14px;margin:0 0 18px;min-height:20px}
 .bad{color:#c2185b}
 .ring{width:150px;height:150px;margin:6px auto 4px;border-radius:50%;background:conic-gradient(#ffb3d9 calc(var(--p)*1%),#fde7f3 0);display:flex;align-items:center;justify-content:center;transition:background .4s}
 .ring span{width:118px;height:118px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:600;color:#c46aa6}
-.pvbtn{width:100%;padding:14px;margin-top:16px;border:2px solid #e9d5ff;border-radius:999px;background:#fff;color:#9b6bb8;font-size:16px;font-weight:600;font-family:inherit;cursor:pointer;box-shadow:none}
+.pvbtn{width:100%;padding:14px;margin-top:16px;border:2px solid #e9d5ff;border-radius:999px;background:#fff;color:#9b6bb8;font-size:16px;font-weight:600;font-family:inherit}
 .pvbtn:disabled{opacity:.45;cursor:not-allowed}
-a.btn{display:block;padding:15px;border-radius:999px;background:linear-gradient(135deg,#ff9ccc,#c9a6ff);color:#fff;text-decoration:none;font-weight:600;margin-top:12px;box-shadow:0 6px 0 #e58ab8}
 a.back{display:block;margin-top:16px;color:#b07aa8;font-size:14px;text-decoration:none}
-.qbox{margin-top:18px;text-align:left;background:#fff;border-radius:22px;padding:14px 14px 6px;border:2px solid #fde7f3}
-.qhead{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
-.qhead b{color:#d6539a;font-weight:600}
-.wk{font-size:12px;padding:4px 10px;border-radius:999px;white-space:nowrap}
-.wk.on{background:#dff7ee;color:#2e8b6a}
-.wk.off{background:#ffe0ea;color:#c2185b}
-ul{list-style:none;margin:0;padding:0;max-height:240px;overflow:auto}
-li{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 6px;border-bottom:1px solid #fdf0f7;font-size:13px}
-li.me{background:#fff0f7;border-radius:12px}
-.qi{display:flex;flex-direction:column;min-width:0}
-.qn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:220px}
-.qm{font-size:11px;color:#b59ab5}
-li button{width:auto;border:0;background:#ffe0ea;color:#c2185b;border-radius:999px;padding:5px 12px;font-family:inherit;cursor:pointer;font-size:12px;box-shadow:none}
-.empty{color:#b59ab5;justify-content:center}
 .panel{background:#fff9fc;border-radius:28px;border:2px solid #fff;box-shadow:0 20px 50px rgba(200,140,190,.25);overflow:hidden;display:flex;flex-direction:column}
 .phead{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid #fde7f3}
 .phead b{color:#d6539a;font-size:16px;font-weight:600}
-.phead button{width:auto;border:0;background:#fde7f3;color:#c46aa6;border-radius:999px;padding:6px 14px;font-family:inherit;cursor:pointer;box-shadow:none}
+.phead button{width:auto;background:#fde7f3;color:#c46aa6;border-radius:999px;padding:6px 14px;font-family:inherit}
 .pbody{flex:1;display:flex;align-items:center;justify-content:center;background:#fde7f3;min-height:200px;padding:12px}
 .pbody img,.pbody video{max-width:100%;max-height:70vh;border-radius:16px;display:none;background:#000}
 .pnote{font-size:12px;color:#b59ab5;margin:0;padding:10px 16px;text-align:center}
@@ -207,32 +356,33 @@ li button{width:auto;border:0;background:#ffe0ea;color:#c2185b;border-radius:999
 </style></head><body>
 <div class="blob b1"></div><div class="blob b2"></div>
 <div class="stage" id="stage">
-  <div class="card">
+  <div class="card main">
     <h2 id="st">กำลังตรวจสอบ</h2>
     <p class="sub" id="msg"></p>
     <div class="ring" id="ring" style="--p:0"><span id="pct">0%</span></div>
     <button class="pvbtn" id="openPv" disabled>ดูตัวอย่าง</button>
-    <a class="btn" id="dl" href="#" style="display:none">ดาวน์โหลดวิดีโอ</a>
-    <div class="qbox">
+    <a class="btnp" id="dl" href="#" style="display:none">ดาวน์โหลดวิดีโอ</a>
+    <div class="box" style="margin-top:18px;padding:14px">
       <div class="qhead"><b>คิวงาน</b><span class="wk off" id="wk">กำลังเช็ก</span></div>
       <ul id="ql"></ul>
     </div>
-    <a class="back" href="/">อัปโหลดคลิปใหม่</a>
+    <a class="back" href="/">กลับหน้าแรก</a>
   </div>
   <aside class="panel" id="panel">
     <div class="phead"><b>ตัวอย่าง</b><button id="closePv">ปิด</button></div>
     <div class="pbody">
-      <img id="pvimg" alt="" onerror="$('pnote').textContent='ยังไม่มีภาพตัวอย่าง รอสักครู่'">
+      <img id="pvimg" alt="" onerror="document.getElementById('pnote').textContent='ยังไม่มีภาพตัวอย่าง รอสักครู่'">
       <video id="pv" controls playsinline preload="metadata"></video>
     </div>
     <p class="pnote" id="pnote">ภาพจะอัปเดตระหว่างทำงาน</p>
   </aside>
 </div>
+<script>{{ common|safe }}</script>
 <script>
 const jid="{{ jid }}";
 const TITLE={pending:"อยู่ในคิวแล้ว",running:"กำลังทำให้ลื่นขึ้น",done:"เสร็จแล้ว",error:"ไม่สำเร็จ"};
-const $=id=>document.getElementById(id);
-let state=null,lastImg=0,videoSet=false,ahead=null;
+const $=function(id){return document.getElementById(id);};
+let state=null,lastImg=0,videoSet=false,myQ=null;
 function setPct(p){$('ring').style.setProperty('--p',p);$('pct').textContent=p+'%';}
 function openPanel(){$('stage').classList.add('open');refreshPreview(true);}
 function closePanel(){$('stage').classList.remove('open');}
@@ -269,8 +419,13 @@ async function poll(){
   $('st').textContent=TITLE[j.status]||j.status;
   let m=j.msg;
   if(j.status==='pending'){
-    m=ahead===null?'คลิปของคุณอยู่ในคิวแล้ว':(ahead===0?'คิวถัดไป เครื่องจะเริ่มทันทีที่ว่าง':'ก่อนหน้าคุณอีก '+ahead+' งาน');
+    if(myQ){
+      m=myQ.pos===1?'คิวถัดไป เครื่องจะเริ่มทันทีที่ว่าง':'ก่อนหน้าคุณอีก '+(myQ.pos-1)+' งาน · เสร็จประมาณ '+fmtSec(myQ.eta_sec);
+    }else{
+      m='คลิปของคุณอยู่ในคิวแล้ว';
+    }
   }
+  if(j.status==='running'&&myQ){m=j.msg+' · เหลือประมาณ '+fmtSec(myQ.eta_sec);}
   $('msg').textContent=m;
   $('msg').className=j.status==='error'?'sub bad':'sub';
   setPct(j.pct||0);
@@ -290,43 +445,11 @@ async function loadQueue(){
     const r=await fetch('/queue',{cache:'no-store'});
     if(!r.ok) return;
     const q=await r.json();
-    const w=q.worker;
-    const wk=$('wk');
-    wk.textContent=w.online?(w.state==='busy'?'เครื่องออนไลน์ กำลังทำงาน':'เครื่องออนไลน์ พร้อมทำงาน'):'เครื่องปิดอยู่ งานจะรอในคิว';
-    wk.className='wk '+(w.online?'on':'off');
-    const ul=$('ql');
-    ul.innerHTML='';
-    if(!q.items.length){
-      const li=document.createElement('li');li.className='empty';li.textContent='ไม่มีงานในคิว';ul.appendChild(li);
-    }
-    q.items.forEach((it,i)=>{
-      const li=document.createElement('li');
-      if(it.id===jid) li.className='me';
-      const info=document.createElement('div');info.className='qi';
-      const n=document.createElement('span');n.className='qn';n.textContent=(i+1)+'. '+it.name;
-      const s=document.createElement('span');s.className='qm';
-      s.textContent=(it.status==='running'?'กำลังทำ '+it.pct+'%':'รอคิว')+(it.duration?' · '+Math.round(it.duration)+' วินาที':'');
-      info.append(n,s);li.appendChild(info);
-      if(it.mine&&it.status==='pending'){
-        const b=document.createElement('button');b.textContent='ลบคิว';
-        b.onclick=()=>cancelJob(it.id);
-        li.appendChild(b);
-      }
-      ul.appendChild(li);
-    });
-    const idx=q.items.findIndex(x=>x.id===jid);
-    ahead=idx>=0?idx:null;
+    setWorker(q.worker);
+    renderQueue($('ql'),q,{after:function(){location.href='/';}});
+    const idx=q.items.findIndex(function(x){return x.id===jid;});
+    myQ=idx>=0?{pos:idx+1,eta_sec:q.items[idx].eta_sec}:null;
   }catch(e){}
-}
-async function cancelJob(id){
-  if(!confirm('ลบคิวนี้ใช่ไหม')) return;
-  const r=await fetch('/cancel/'+id,{method:'POST'});
-  if(r.ok){
-    if(id===jid){location.href='/';}
-    else{loadQueue();}
-  }else{
-    alert('ลบไม่ได้ อาจกำลังประมวลผลอยู่');
-  }
 }
 poll();
 loadQueue();
@@ -335,17 +458,142 @@ setInterval(loadQueue,4000);
 """
 
 
+ADMIN_PAGE = """
+<!doctype html><html lang="th"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>แอดมิน</title>
+<link href="https://fonts.googleapis.com/css2?family=Mitr:wght@400;600&display=swap" rel="stylesheet">
+<style>{{ base|safe }}
+body{padding:20px}
+.wrap{max-width:900px;margin:0 auto}
+.top{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px;flex-wrap:wrap}
+.top b{color:#d6539a;font-size:22px}
+.top a{color:#b07aa8;text-decoration:none;margin-left:12px;font-size:14px}
+.row{background:#fff9fc;border-radius:22px;padding:16px 18px;margin-bottom:12px;border:2px solid #ffd6e8;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}
+.info{flex:1;min-width:220px}
+.rn{font-weight:600;color:#6b4a6b;word-break:break-all}
+.rm{font-size:12px;color:#b59ab5;margin-top:3px}
+.acts{display:flex;gap:8px;flex-wrap:wrap}
+.acts button,.acts a{width:auto;border:0;border-radius:999px;padding:8px 14px;font-size:13px;font-family:inherit;text-decoration:none;color:#fff;background:linear-gradient(135deg,#ff9ccc,#c9a6ff);cursor:pointer;display:inline-block}
+.acts button.del{background:#ffe0ea;color:#c2185b}
+.acts a.ghost{background:#e9f7f1;color:#2e8b6a}
+.modal{position:fixed;inset:0;background:rgba(80,40,80,.35);display:none;align-items:center;justify-content:center;z-index:50;padding:16px}
+.modal.show{display:flex}
+.mcard{background:#fff9fc;border-radius:26px;padding:18px;width:100%;max-width:860px;max-height:92vh;overflow:auto}
+.mhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.mhead b{color:#d6539a;font-size:18px}
+.mhead button{width:auto;background:#fde7f3;color:#c46aa6;border-radius:999px;padding:6px 14px;font-family:inherit}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.pair p{margin:0 0 6px;font-size:13px;color:#8b5fb5}
+.pair video{width:100%;border-radius:16px;background:#000}
+@media (max-width:640px){.pair{grid-template-columns:1fr}}
+.note{color:#b59ab5;font-size:13px}
+</style></head><body>
+<div class="wrap">
+  <div class="top">
+    <div><b>หน้าแอดมิน</b></div>
+    <div><span class="wk off" id="wk">กำลังเช็ก</span><a href="/">หน้าแรก</a><a href="/logout">ออกจากระบบ</a></div>
+  </div>
+  <div id="list"></div>
+</div>
+<div class="modal" id="cmp">
+  <div class="mcard">
+    <div class="mhead"><b>เทียบก่อน-หลัง</b><button id="cmpClose">ปิด</button></div>
+    <div class="pair">
+      <div><p id="lb1"></p><video id="va" controls playsinline preload="metadata"></video></div>
+      <div><p id="lb2"></p><video id="vb" controls playsinline preload="metadata"></video></div>
+    </div>
+  </div>
+</div>
+<script>{{ common|safe }}</script>
+<script>
+const $=function(id){return document.getElementById(id);};
+const STATUS_TH={pending:"รอคิว",running:"กำลังทำ",done:"เสร็จแล้ว",error:"ไม่สำเร็จ"};
+function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;}
+function fmtTime(ts){return ts?new Date(ts*1000).toLocaleString('th-TH'):'-';}
+function compare(j){
+  $('lb1').textContent='ก่อน · '+(j.fps_in||'?')+' fps · '+(j.frames_in||'?')+' เฟรม';
+  $('lb2').textContent='หลัง · '+(j.fps_out||'?')+' fps';
+  $('va').src='/src/'+j.id;
+  $('vb').src='/stream/'+j.id;
+  $('cmp').classList.add('show');
+}
+function closeCmp(){
+  $('cmp').classList.remove('show');
+  $('va').pause();$('vb').pause();
+  $('va').removeAttribute('src');$('vb').removeAttribute('src');
+}
+$('cmpClose').onclick=closeCmp;
+$('cmp').onclick=function(e){if(e.target.id==='cmp')closeCmp();};
+function render(items){
+  const box=$('list');
+  box.innerHTML='';
+  if(!items.length){box.appendChild(el('p','note','ยังไม่มีงาน'));return;}
+  items.forEach(function(j){
+    const r=el('div','row');
+    const info=el('div','info');
+    info.appendChild(el('div','rn',j.name));
+    info.appendChild(el('div','rm','ผู้อัปโหลด: '+(j.owner||'-')+' · '+(STATUS_TH[j.status]||j.status)));
+    let line='ยาว '+(j.duration?Math.round(j.duration)+' วินาที':'-');
+    if(j.fps_in) line+=' · '+j.fps_in+' → '+(j.fps_out||'?')+' fps';
+    if(j.frames_in) line+=' · '+j.frames_in+' เฟรม';
+    line+=' · ใช้เวลา '+fmtSec(j.proc_sec);
+    info.appendChild(el('div','rm',line));
+    info.appendChild(el('div','rm',fmtTime(j.created)));
+    r.appendChild(info);
+    const acts=el('div','acts');
+    if(j.status==='done'){
+      const c=el('button','',"เทียบก่อน-หลัง");
+      c.onclick=function(){compare(j);};
+      acts.appendChild(c);
+      const d=el('a','ghost','โหลด');
+      d.href='/download/'+j.id;
+      acts.appendChild(d);
+    }
+    if(j.status!=='running'){
+      const b=el('button','del','ลบ');
+      b.onclick=function(){cancelJob(j.id,load);};
+      acts.appendChild(b);
+    }
+    r.appendChild(acts);
+    box.appendChild(r);
+  });
+}
+async function load(){
+  try{
+    const w=await fetch('/worker',{cache:'no-store'});
+    if(w.ok){setWorker(await w.json());}
+    const r=await fetch('/jobs',{cache:'no-store'});
+    if(!r.ok) return;
+    const data=await r.json();
+    render(data.items);
+  }catch(e){}
+}
+load();
+setInterval(load,8000);
+</script></body></html>
+"""
+
+
 @app.route("/")
 def index():
-    return render_template_string(PAGE, logged=logged_in())
+    return render_template_string(PAGE, logged=logged_in(), admin=is_admin(), base=BASE, common=COMMON)
 
 
 @app.route("/login", methods=["POST"])
 def login():
-    if hmac.compare_digest(request.form.get("pw", ""), PASSWORD):
-        session["ok"] = True
-        return redirect(url_for("index"))
-    return redirect(url_for("index", err="รหัสผ่านไม่ถูกต้อง"))
+    name, admin = authenticate(request.form.get("pw", ""))
+    if name is None:
+        return redirect(url_for("index", err="รหัสผ่านไม่ถูกต้อง"))
+    session["user"] = name
+    session["admin"] = admin
+    return redirect(url_for("index"))
+
+
+@app.route("/logout")
+def logout():
+    session.clear()
+    return redirect(url_for("index"))
 
 
 @app.route("/upload", methods=["POST"])
@@ -371,9 +619,8 @@ def upload():
     put_job({
         "id": jid, "status": "pending", "msg": "รอคิว", "pct": 0, "has_preview": False,
         "factor": factor, "input": input_key, "created": time.time(),
-        "orig_name": orig, "duration": duration,
+        "orig_name": orig, "duration": duration, "owner": session.get("user"),
     })
-    session["mine"] = (session.get("mine", []) + [jid])[-50:]
     return redirect(url_for("job", jid=jid))
 
 
@@ -383,38 +630,76 @@ def job(jid):
         abort(403)
     if get_job(jid) is None:
         abort(404)
-    return render_template_string(JOB_PAGE, jid=jid)
+    return render_template_string(JOB_PAGE, jid=jid, base=BASE, common=COMMON)
 
 
 @app.route("/queue")
 def queue():
     if not logged_in():
         abort(403)
-    mine = set(session.get("mine", []))
-    items = [j for j in list_jobs() if j.get("status") in ("pending", "running")]
-    items.sort(key=lambda j: (j.get("status") != "running", j.get("created", 0)))
-    return jsonify(
-        worker=worker_status(),
-        items=[{"id": j["id"], "name": j.get("orig_name", "video"), "status": j["status"],
-                "duration": j.get("duration"), "pct": j.get("pct", 0), "mine": j["id"] in mine}
-               for j in items],
-    )
+    all_jobs = list_jobs()
+    rates, allr = make_rates(all_jobs)
+    live = [j for j in all_jobs if j.get("status") in ("pending", "running")]
+    live.sort(key=lambda j: (j.get("status") != "running", j.get("created", 0)))
+    t = 0.0
+    items = []
+    for j in live:
+        total = est_seconds(j, rates, allr)
+        remaining = total * (1 - j.get("pct", 0) / 100) if j["status"] == "running" else total
+        t += remaining
+        mine = j.get("owner") == session.get("user")
+        items.append({
+            "id": j["id"], "name": j.get("orig_name", "video"), "status": j["status"],
+            "duration": j.get("duration"), "pct": j.get("pct", 0), "mine": mine,
+            "can_delete": (mine or is_admin()) and j["status"] == "pending",
+            "eta_sec": round(t),
+        })
+    return jsonify(worker=worker_status(), items=items)
+
+
+@app.route("/worker")
+def worker():
+    if not logged_in():
+        abort(403)
+    return jsonify(worker_status())
+
+
+@app.route("/jobs")
+def jobs_api():
+    if not is_admin():
+        abort(403)
+    rows = sorted(list_jobs(), key=lambda j: -j.get("created", 0))
+    return jsonify(items=[{
+        "id": j["id"], "name": j.get("orig_name", "video"), "owner": j.get("owner"),
+        "status": j.get("status"), "pct": j.get("pct", 0), "duration": j.get("duration"),
+        "factor": j.get("factor"), "fps_in": j.get("fps_in"), "fps_out": j.get("fps_out"),
+        "frames_in": j.get("frames_in"), "proc_sec": j.get("proc_sec"), "created": j.get("created"),
+    } for j in rows])
+
+
+@app.route("/admin")
+def admin():
+    if not is_admin():
+        abort(403)
+    return render_template_string(ADMIN_PAGE, base=BASE, common=COMMON)
 
 
 @app.route("/cancel/<jid>", methods=["POST"])
 def cancel(jid):
-    if not logged_in() or jid not in session.get("mine", []):
+    if not logged_in():
         abort(403)
     j = get_job(jid)
     if j is None:
         abort(404)
+    if not (is_admin() or j.get("owner") == session.get("user")):
+        return jsonify(ok=False, msg="ลบได้เฉพาะงานของคุณ"), 403
     if j.get("status") == "running":
         return jsonify(ok=False, msg="กำลังประมวลผลอยู่ ลบไม่ได้"), 409
     s3.delete_objects(Bucket=BUCKET, Delete={"Quiet": True, "Objects": [
         {"Key": f"jobs/{jid}.json"}, {"Key": j["input"]},
         {"Key": f"outputs/{jid}.mp4"}, {"Key": f"previews/{jid}.jpg"},
     ]})
-    return jsonify(ok=True)
+    return jsonify(ok=True, msg="ลบแล้ว")
 
 
 @app.route("/status/<jid>")
@@ -450,6 +735,24 @@ def stream(jid):
     url = s3.generate_presigned_url(
         "get_object",
         Params={"Bucket": BUCKET, "Key": f"outputs/{jid}.mp4",
+                "ResponseContentType": "video/mp4", "ResponseContentDisposition": "inline"},
+        ExpiresIn=3600,
+    )
+    return redirect(url)
+
+
+@app.route("/src/<jid>")
+def src(jid):
+    if not logged_in():
+        abort(403)
+    j = get_job(jid)
+    if j is None:
+        abort(404)
+    if not (is_admin() or j.get("owner") == session.get("user")):
+        abort(403)
+    url = s3.generate_presigned_url(
+        "get_object",
+        Params={"Bucket": BUCKET, "Key": j["input"],
                 "ResponseContentType": "video/mp4", "ResponseContentDisposition": "inline"},
         ExpiresIn=3600,
     )
