@@ -135,36 +135,89 @@ body{margin:0;min-height:100vh;font-family:"Mitr",system-ui,sans-serif;color:#6b
 .blob{position:fixed;border-radius:50%;filter:blur(40px);opacity:.5;pointer-events:none}
 .b1{width:260px;height:260px;background:#ffc2e2;top:-60px;left:-80px}
 .b2{width:220px;height:220px;background:#d8c2ff;bottom:-60px;right:-60px}
-.card{position:relative;z-index:1;width:100%;max-width:420px;background:rgba(255,255,255,.88);border-radius:32px;padding:28px 24px;text-align:center;box-shadow:0 20px 50px rgba(200,140,190,.25);border:2px solid #fff}
+.stage{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;width:100%;max-width:860px}
+.card{width:100%;max-width:420px;flex-shrink:0;background:rgba(255,255,255,.88);border-radius:32px;padding:28px 24px;text-align:center;box-shadow:0 20px 50px rgba(200,140,190,.25);border:2px solid #fff}
 h2{margin:6px 0 2px;font-size:22px;color:#d6539a}
 .sub{color:#a583a5;font-size:14px;margin:0 0 18px;min-height:20px}
 .bad{color:#c2185b}
 .ring{width:150px;height:150px;margin:6px auto 4px;border-radius:50%;background:conic-gradient(#ffb3d9 calc(var(--p)*1%),#fde7f3 0);display:flex;align-items:center;justify-content:center;transition:background .4s}
 .ring span{width:118px;height:118px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:600;color:#c46aa6}
-.preview{width:100%;aspect-ratio:16/9;border-radius:20px;background:#fde7f3;margin-top:16px;overflow:hidden;display:none}
-.preview img{width:100%;height:100%;object-fit:cover;display:block}
-video{width:100%;border-radius:20px;margin-top:16px;background:#000;display:none}
-.note{font-size:12px;color:#b59ab5;margin-top:10px}
-a.btn{display:block;padding:15px;border-radius:999px;background:linear-gradient(135deg,#ff9ccc,#c9a6ff);color:#fff;text-decoration:none;font-weight:600;margin-top:18px;box-shadow:0 6px 0 #e58ab8}
+.pvbtn{width:100%;padding:14px;margin-top:16px;border:2px solid #e9d5ff;border-radius:999px;background:#fff;color:#9b6bb8;font-size:16px;font-weight:600;font-family:inherit;cursor:pointer}
+.pvbtn:disabled{opacity:.45;cursor:not-allowed}
+a.btn{display:block;padding:15px;border-radius:999px;background:linear-gradient(135deg,#ff9ccc,#c9a6ff);color:#fff;text-decoration:none;font-weight:600;margin-top:12px;box-shadow:0 6px 0 #e58ab8}
 a.back{display:block;margin-top:16px;color:#b07aa8;font-size:14px;text-decoration:none}
+
+.panel{background:#fff9fc;border-radius:28px;border:2px solid #fff;box-shadow:0 20px 50px rgba(200,140,190,.25);overflow:hidden;display:flex;flex-direction:column}
+.phead{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid #fde7f3}
+.phead b{color:#d6539a;font-size:16px;font-weight:600}
+.phead button{border:0;background:#fde7f3;color:#c46aa6;border-radius:999px;padding:6px 14px;font-family:inherit;cursor:pointer}
+.pbody{flex:1;display:flex;align-items:center;justify-content:center;background:#fde7f3;min-height:200px;padding:12px}
+.pbody img,.pbody video{max-width:100%;max-height:70vh;border-radius:16px;display:none;background:#000}
+.pnote{font-size:12px;color:#b59ab5;margin:0;padding:10px 16px;text-align:center}
+
+/* คอมพิวเตอร์: แผงขยายออกทางขวา ทำให้กรอบเลื่อนไปทางซ้าย */
+@media (min-width:900px){
+  .panel{width:0;opacity:0;margin-left:0;transition:width .45s cubic-bezier(.2,.8,.2,1),opacity .3s,margin .45s;min-width:0}
+  .stage.open .panel{width:440px;opacity:1;margin-left:24px}
+  .panel .pbody{min-width:400px}
+}
+/* โทรศัพท์: แผงเลื่อนขึ้นมาจากด้านล่าง */
+@media (max-width:899px){
+  .panel{position:fixed;left:0;right:0;bottom:0;top:auto;height:82vh;border-radius:28px 28px 0 0;z-index:10;transform:translateY(105%);transition:transform .45s cubic-bezier(.2,.8,.2,1)}
+  .stage.open .panel{transform:translateY(0)}
+  .pbody{align-items:center}
+  .pbody img,.pbody video{max-height:60vh}
+}
 </style></head><body>
 <div class="blob b1"></div><div class="blob b2"></div>
-<div class="card">
-<h2 id="st">กำลังตรวจสอบ</h2>
-<p class="sub" id="msg"></p>
-<div class="ring" id="ring" style="--p:0"><span id="pct">0%</span></div>
-<div class="preview" id="pvbox"><img id="pvimg" alt="" onerror="this.parentNode.style.display='none'"></div>
-<video id="pv" controls playsinline preload="metadata"></video>
-<p class="note" id="note"></p>
-<a class="btn" id="dl" href="#" style="display:none">ดาวน์โหลดวิดีโอ</a>
-<a class="back" href="/">อัปโหลดคลิปใหม่</a>
+<div class="stage" id="stage">
+  <div class="card">
+    <h2 id="st">กำลังตรวจสอบ</h2>
+    <p class="sub" id="msg"></p>
+    <div class="ring" id="ring" style="--p:0"><span id="pct">0%</span></div>
+    <button class="pvbtn" id="openPv" disabled>ดูตัวอย่าง</button>
+    <a class="btn" id="dl" href="#" style="display:none">ดาวน์โหลดวิดีโอ</a>
+    <a class="back" href="/">อัปโหลดคลิปใหม่</a>
+  </div>
+  <aside class="panel" id="panel">
+    <div class="phead"><b>ตัวอย่าง</b><button id="closePv">ปิด</button></div>
+    <div class="pbody">
+      <img id="pvimg" alt="" onerror="$('pnote').textContent='ยังไม่มีภาพตัวอย่าง รอสักครู่'">
+      <video id="pv" controls playsinline preload="metadata"></video>
+    </div>
+    <p class="pnote" id="pnote">ภาพจะอัปเดตระหว่างทำงาน</p>
+  </aside>
 </div>
 <script>
 const jid="{{ jid }}";
 const TITLE={pending:"อยู่ในคิวแล้ว",running:"กำลังทำให้ลื่นขึ้น",done:"เสร็จแล้ว",error:"ไม่สำเร็จ"};
 const $=id=>document.getElementById(id);
-let lastPreview=0;
+let state=null, lastImg=0, videoSet=false;
 function setPct(p){$('ring').style.setProperty('--p',p);$('pct').textContent=p+'%';}
+function openPanel(){$('stage').classList.add('open');refreshPreview(true);}
+function closePanel(){$('stage').classList.remove('open');}
+$('openPv').addEventListener('click',openPanel);
+$('closePv').addEventListener('click',closePanel);
+function refreshPreview(force){
+  if(!$('stage').classList.contains('open') || !state) return;
+  if(state.status==='done'){
+    $('pvimg').style.display='none';
+    const v=$('pv');
+    if(!videoSet){v.src='/stream/'+jid;videoSet=true;}
+    v.style.display='block';
+    $('pnote').textContent='คลิปผลลัพธ์';
+    return;
+  }
+  $('pv').style.display='none';
+  if(state.has_preview && (force || Date.now()-lastImg>4000)){
+    lastImg=Date.now();
+    $('pvimg').style.display='block';
+    $('pvimg').src='/preview/'+jid+'?t='+Date.now();
+    $('pnote').textContent='ภาพจะอัปเดตระหว่างทำงาน';
+  }else if(!state.has_preview){
+    $('pnote').textContent='ยังไม่มีภาพตัวอย่าง รอสักครู่';
+  }
+}
 async function poll(){
   let j;
   try{
@@ -172,24 +225,22 @@ async function poll(){
     if(!r.ok){$('st').textContent='เกิดข้อผิดพลาด';$('msg').textContent='ลองเข้าสู่ระบบใหม่อีกครั้ง';$('msg').className='sub bad';return;}
     j=await r.json();
   }catch(e){setTimeout(poll,5000);return;}
+  state=j;
   $('st').textContent=TITLE[j.status]||j.status;
   $('msg').textContent=j.status==='pending'?'คลิปของคุณถูกรับแล้ว จะเริ่มเมื่อเครื่องประมวลผลพร้อม':j.msg;
   $('msg').className=j.status==='error'?'sub bad':'sub';
   setPct(j.pct||0);
-  if(j.status==='running' && j.has_preview && Date.now()-lastPreview>4000){
-    lastPreview=Date.now();
-    $('pvbox').style.display='block';
-    $('pvimg').src='/preview/'+jid+'?t='+Date.now();
-  }
+  $('openPv').disabled=!(j.has_preview||j.status==='done');
+  $('openPv').textContent=j.status==='done'?'ดูคลิปผลลัพธ์':'ดูตัวอย่าง';
+  refreshPreview(false);
   if(j.status==='done'){
     setPct(100);
-    $('ring').style.display='none';$('pvbox').style.display='none';
-    const p=$('pv');p.src='/stream/'+jid;p.style.display='block';
-    const a=$('dl');a.href='/download/'+jid;a.style.display='block';
-    $('msg').textContent='ดูตัวอย่างด้านล่าง หรือกดดาวน์โหลดได้เลย';
+    $('dl').href='/download/'+jid;$('dl').style.display='block';
+    $('msg').textContent='เสร็จแล้ว กดดูหรือดาวน์โหลดได้เลย';
+    $('openPv').disabled=false;
     return;
   }
-  if(j.status==='error'){$('ring').style.display='none';$('pvbox').style.display='none';return;}
+  if(j.status==='error'){return;}
   setTimeout(poll,3000);
 }
 poll();
