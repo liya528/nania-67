@@ -179,6 +179,47 @@ li button{width:auto;background:#ffe0ea;color:#c2185b;border-radius:999px;paddin
 .btnp:hover{transform:translateY(-2px);box-shadow:0 13px 27px rgba(214,83,154,.35)}
 .drop{transition:transform .2s,border-color .2s}
 .drop:hover{transform:translateY(-2px);border-color:#d8a9f2!important}
+
+.sanrio-gif-gallery{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 0 18px}
+.sanrio-gif-tile{position:relative;overflow:hidden;min-height:104px;border:2px solid rgba(255,255,255,.95);border-radius:20px;background:linear-gradient(145deg,#fff1f8,#f1eaff);box-shadow:0 8px 22px rgba(174,119,174,.12)}
+.sanrio-gif-tile iframe{display:block;width:100%;height:118px;border:0;background:transparent}
+.sanrio-gif-label{display:block;padding:5px 8px 8px;text-align:center;color:#a77da9;font-size:10px;letter-spacing:.3px}
+.sanrio-gif-gallery.compact{max-width:380px;margin:14px auto 4px}
+.sanrio-gif-gallery.compact .sanrio-gif-tile{min-height:82px}
+.sanrio-gif-gallery.compact iframe{height:88px}
+@media(max-width:560px){.sanrio-gif-gallery{gap:7px}.sanrio-gif-tile{min-height:86px;border-radius:15px}.sanrio-gif-tile iframe{height:94px}.sanrio-gif-label{font-size:9px;padding:4px}}
+@media(prefers-reduced-motion:reduce){.sanrio-gif-tile iframe{visibility:visible}}
+
+
+/* Deluxe stationery-style illustrations: embedded SVGs, no image host required */
+.static-art-strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 0 18px}
+.static-art-card{position:relative;min-height:112px;display:flex;align-items:center;justify-content:center;overflow:hidden;border:1px solid rgba(255,255,255,.95);border-radius:22px;background:linear-gradient(145deg,#fffafd,#f4edff);box-shadow:0 9px 24px rgba(176,126,181,.11)}
+.static-art-card:nth-child(2){background:linear-gradient(145deg,#f6f0ff,#fff0f7)}
+.static-art-card:nth-child(3){background:linear-gradient(145deg,#fff4f8,#f1f8ff)}
+.static-art-card svg{width:100%;height:108px;max-width:145px;overflow:visible;filter:drop-shadow(0 7px 8px rgba(150,105,155,.12));animation:artBob 4.5s ease-in-out infinite}
+.static-art-card:nth-child(2) svg{animation-delay:-1.4s}
+.static-art-card:nth-child(3) svg{animation-delay:-2.7s}
+.static-art-card span{position:absolute;left:0;right:0;bottom:5px;text-align:center;font-size:9px;letter-spacing:1.4px;color:#b28caf;text-transform:uppercase}
+@keyframes artBob{0%,100%{transform:translateY(2px) rotate(-2deg)}50%{transform:translateY(-6px) rotate(2deg)}}
+@keyframes twinkle{0%,100%{opacity:.3;transform:scale(.8) rotate(0)}50%{opacity:1;transform:scale(1.15) rotate(18deg)}}
+@keyframes drift{0%{transform:translate3d(0,0,0)}50%{transform:translate3d(10px,-15px,0)}100%{transform:translate3d(0,0,0)}}
+.sanrio-sparkles:after{content:"✦  ·  ♡  ·  ✧  ·  ✿  ·  ✦";position:absolute;inset:8% 4% auto;text-align:center;word-spacing:42px;font-size:18px;letter-spacing:18px;color:rgba(205,145,194,.38);animation:twinkle 5s ease-in-out infinite}
+.sanrio-orb{animation:drift 11s ease-in-out infinite}
+.sanrio-orb.purple{animation-delay:-5s}
+.sanrio-banner{isolation:isolate}
+.sanrio-banner .banner-copy{animation:bannerIn .8s cubic-bezier(.2,.8,.2,1) both}
+@keyframes bannerIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+.card,.box,.result-card,.row{box-shadow:0 18px 44px rgba(183,128,180,.14),0 3px 10px rgba(255,255,255,.75) inset}
+.sanrio-gif-tile{transition:transform .25s ease,box-shadow .25s ease}
+.sanrio-gif-tile:hover,.static-art-card:hover{transform:translateY(-4px) rotate(-.5deg);box-shadow:0 14px 28px rgba(174,119,174,.2)}
+.ring{box-shadow:0 0 0 8px rgba(255,255,255,.6),0 12px 28px rgba(206,135,190,.12)}
+.ring span{box-shadow:0 3px 12px rgba(195,135,185,.1)}
+.btnp{position:relative;overflow:hidden}
+.btnp:after{content:"";position:absolute;top:-60%;left:-45%;width:32%;height:220%;transform:rotate(25deg);background:rgba(255,255,255,.28);transition:left .6s ease}
+.btnp:hover:after{left:120%}
+@media(max-width:560px){.static-art-strip{gap:7px}.static-art-card{min-height:88px;border-radius:16px}.static-art-card svg{height:84px}.static-art-card span{font-size:8px;letter-spacing:.8px}}
+@media(prefers-reduced-motion:reduce){.static-art-card svg,.sanrio-sparkles:after,.sanrio-orb,.sanrio-banner .banner-copy{animation:none!important}.sanrio-gif-tile,.static-art-card{transition:none!important}}
+
 .page-foot{text-align:center;color:#b99bb8;font-size:11px;margin:18px 0 4px;letter-spacing:.4px}
 .page-foot span{color:#d47eae}
 .result-card{max-width:520px;margin:0 auto;text-align:center}
@@ -287,8 +328,55 @@ input[type=password]{width:100%;padding:14px 16px;border-radius:999px;border:2px
 <div class="wrap sanrio-wrap">
 <div class="sanrio-banner">
   <div class="banner-copy"><div class="banner-kicker">♡ Sanrio little studio ♡</div><div class="banner-title">Sweet frames, lovely days</div><div class="banner-desc">A little magic for every video · My Melody &amp; Kuromi edition</div></div>
-  <div class="sanrio-sticker"><iframe src="https://tenor.com/embed/10041990445162123468" title="My Melody and Kuromi animated sticker" loading="lazy" allowtransparency="true"></iframe></div>
+  <div class="sanrio-sticker"><iframe src="https://tenor.com/embed/16074493694275332878" title="My Melody and Kuromi animated sticker" loading="lazy" allowtransparency="true"></iframe></div>
 </div>
+
+<div class="static-art-strip" aria-label="Decorative pastel illustrations">
+  <div class="static-art-card">
+    <svg viewBox="0 0 150 112" role="img" aria-label="Pastel bunny illustration">
+      <ellipse cx="75" cy="94" rx="39" ry="7" fill="#e9d9f0"/>
+      <path d="M52 45C37 8 43 2 56 12c10 8 13 20 15 31M91 43c4-36 18-43 22-28 3 12-5 25-13 34" fill="#ffd7e8" stroke="#d99abf" stroke-width="2.5" stroke-linecap="round"/>
+      <path d="M54 43c-5-22-4-30 2-26 6 4 9 16 10 27M96 43c4-23 11-30 13-21 2 8-4 17-9 24" fill="#fff4f8"/>
+      <circle cx="75" cy="62" r="31" fill="#fff8fb" stroke="#e8b5d1" stroke-width="2.5"/>
+      <circle cx="64" cy="61" r="2.8" fill="#70566e"/><circle cx="86" cy="61" r="2.8" fill="#70566e"/>
+      <ellipse cx="55" cy="70" rx="6" ry="3.5" fill="#f5b4d0"/><ellipse cx="95" cy="70" rx="6" ry="3.5" fill="#f5b4d0"/>
+      <path d="M72 70q3 4 6 0" fill="none" stroke="#a9789d" stroke-width="2" stroke-linecap="round"/>
+      <path d="M97 39q12-13 22-2q-3 14-17 13q-9-2-5-11" fill="#ef9dc7" stroke="#d783b1" stroke-width="1.5"/>
+      <circle cx="109" cy="42" r="3" fill="#fff2fa"/>
+      <path d="M28 32l3 6 6 3-6 3-3 6-3-6-6-3 6-3z" fill="#e8b9f2"/>
+    </svg><span>sweet bunny</span>
+  </div>
+  <div class="static-art-card">
+    <svg viewBox="0 0 150 112" role="img" aria-label="Lavender jester kitten illustration">
+      <ellipse cx="75" cy="94" rx="39" ry="7" fill="#e4d9f3"/>
+      <path d="M49 45Q26 20 39 10q15-7 27 22Q82 4 101 12q15 8-1 34" fill="#51445f" stroke="#392f48" stroke-width="2.5"/>
+      <path d="M39 12q-3-10 7-8q8 2 12 17M101 14q8-13 14-5q4 8-7 18" fill="#d8c2f4" stroke="#51445f" stroke-width="2"/>
+      <circle cx="75" cy="63" r="31" fill="#f8f4ff" stroke="#b8a2d7" stroke-width="2.5"/>
+      <path d="M57 61q7-9 14 0M80 61q7-9 14 0" fill="none" stroke="#55465e" stroke-width="2.5" stroke-linecap="round"/>
+      <ellipse cx="55" cy="71" rx="6" ry="3.5" fill="#e8b8dc"/><ellipse cx="95" cy="71" rx="6" ry="3.5" fill="#e8b8dc"/>
+      <path d="M72 73q3 3 6 0" fill="none" stroke="#80658f" stroke-width="2" stroke-linecap="round"/>
+      <path d="M72 29l4-8 4 8-4 5z" fill="#ffb9dc" stroke="#fff" stroke-width="1"/>
+      <path d="M109 39l3 6 6 3-6 3-3 6-3-6-6-3 6-3z" fill="#d5c0f3"/>
+    </svg><span>midnight cutie</span>
+  </div>
+  <div class="static-art-card">
+    <svg viewBox="0 0 150 112" role="img" aria-label="Pastel candy and stars illustration">
+      <path d="M75 28c-18-17-39 5-21 22l21 22 21-22c18-17-3-39-21-22" fill="#ffc7e2" stroke="#e69dc6" stroke-width="2"/>
+      <path d="M75 39c-10-10-22 2-12 12l12 12 12-12c10-10-2-22-12-12" fill="#fff5fb"/>
+      <path d="M30 68l8-13 8 13-8 13z" fill="#d8c6fa" stroke="#b6a0e0" stroke-width="2"/>
+      <path d="M112 69l7-12 7 12-7 12z" fill="#ffe2a9" stroke="#e6c27f" stroke-width="2"/>
+      <path d="M31 27l3 7 7 3-7 3-3 7-3-7-7-3 7-3zM116 22l3 7 7 3-7 3-3 7-3-7-7-3 7-3z" fill="#d5b9ef"/>
+      <circle cx="75" cy="88" r="4" fill="#f3a8ce"/><circle cx="57" cy="88" r="2.5" fill="#cbb4ec"/><circle cx="94" cy="88" r="2.5" fill="#cbb4ec"/>
+    </svg><span>love &amp; stardust</span>
+  </div>
+</div>
+
+<div class="sanrio-gif-gallery" aria-label="My Melody and Kuromi animated stickers">
+  <div class="sanrio-gif-tile"><iframe src="https://tenor.com/embed/16074493694275332878" title="My Melody and Kuromi dancing" loading="lazy" allowtransparency="true"></iframe><span class="sanrio-gif-label">♡ sweet friends ♡</span></div>
+  <div class="sanrio-gif-tile"><iframe src="https://tenor.com/embed/19353059" title="Sanrio My Melody and Kuromi" loading="lazy" allowtransparency="true"></iframe><span class="sanrio-gif-label">✦ best buddies ✦</span></div>
+  <div class="sanrio-gif-tile"><iframe src="https://tenor.com/embed/19854851" title="My Melody and Kuromi with cake" loading="lazy" allowtransparency="true"></iframe><span class="sanrio-gif-label">♡ little treats ♡</span></div>
+</div>
+
 <div class="card">
 <h1>OpenFlowFrames</h1>
 <p class="sub">เพิ่มเฟรมให้คลิปให้ลื่นขึ้น · made with ♡</p>
@@ -404,6 +492,48 @@ a.back{display:block;margin-top:16px;color:#b07aa8;font-size:14px;text-decoratio
 <div class="sanrio-sparkles"></div><div class="sanrio-float f1">✿</div><div class="sanrio-float f2">♡</div><div class="sanrio-float f3">✦</div>
 <div class="stage" id="stage">
   <div class="card main">
+    
+<div class="static-art-strip" aria-label="Decorative pastel illustrations">
+  <div class="static-art-card">
+    <svg viewBox="0 0 150 112" role="img" aria-label="Pastel bunny illustration">
+      <ellipse cx="75" cy="94" rx="39" ry="7" fill="#e9d9f0"/>
+      <path d="M52 45C37 8 43 2 56 12c10 8 13 20 15 31M91 43c4-36 18-43 22-28 3 12-5 25-13 34" fill="#ffd7e8" stroke="#d99abf" stroke-width="2.5" stroke-linecap="round"/>
+      <path d="M54 43c-5-22-4-30 2-26 6 4 9 16 10 27M96 43c4-23 11-30 13-21 2 8-4 17-9 24" fill="#fff4f8"/>
+      <circle cx="75" cy="62" r="31" fill="#fff8fb" stroke="#e8b5d1" stroke-width="2.5"/>
+      <circle cx="64" cy="61" r="2.8" fill="#70566e"/><circle cx="86" cy="61" r="2.8" fill="#70566e"/>
+      <ellipse cx="55" cy="70" rx="6" ry="3.5" fill="#f5b4d0"/><ellipse cx="95" cy="70" rx="6" ry="3.5" fill="#f5b4d0"/>
+      <path d="M72 70q3 4 6 0" fill="none" stroke="#a9789d" stroke-width="2" stroke-linecap="round"/>
+      <path d="M97 39q12-13 22-2q-3 14-17 13q-9-2-5-11" fill="#ef9dc7" stroke="#d783b1" stroke-width="1.5"/>
+      <circle cx="109" cy="42" r="3" fill="#fff2fa"/>
+      <path d="M28 32l3 6 6 3-6 3-3 6-3-6-6-3 6-3z" fill="#e8b9f2"/>
+    </svg><span>sweet bunny</span>
+  </div>
+  <div class="static-art-card">
+    <svg viewBox="0 0 150 112" role="img" aria-label="Lavender jester kitten illustration">
+      <ellipse cx="75" cy="94" rx="39" ry="7" fill="#e4d9f3"/>
+      <path d="M49 45Q26 20 39 10q15-7 27 22Q82 4 101 12q15 8-1 34" fill="#51445f" stroke="#392f48" stroke-width="2.5"/>
+      <path d="M39 12q-3-10 7-8q8 2 12 17M101 14q8-13 14-5q4 8-7 18" fill="#d8c2f4" stroke="#51445f" stroke-width="2"/>
+      <circle cx="75" cy="63" r="31" fill="#f8f4ff" stroke="#b8a2d7" stroke-width="2.5"/>
+      <path d="M57 61q7-9 14 0M80 61q7-9 14 0" fill="none" stroke="#55465e" stroke-width="2.5" stroke-linecap="round"/>
+      <ellipse cx="55" cy="71" rx="6" ry="3.5" fill="#e8b8dc"/><ellipse cx="95" cy="71" rx="6" ry="3.5" fill="#e8b8dc"/>
+      <path d="M72 73q3 3 6 0" fill="none" stroke="#80658f" stroke-width="2" stroke-linecap="round"/>
+      <path d="M72 29l4-8 4 8-4 5z" fill="#ffb9dc" stroke="#fff" stroke-width="1"/>
+      <path d="M109 39l3 6 6 3-6 3-3 6-3-6-6-3 6-3z" fill="#d5c0f3"/>
+    </svg><span>midnight cutie</span>
+  </div>
+  <div class="static-art-card">
+    <svg viewBox="0 0 150 112" role="img" aria-label="Pastel candy and stars illustration">
+      <path d="M75 28c-18-17-39 5-21 22l21 22 21-22c18-17-3-39-21-22" fill="#ffc7e2" stroke="#e69dc6" stroke-width="2"/>
+      <path d="M75 39c-10-10-22 2-12 12l12 12 12-12c10-10-2-22-12-12" fill="#fff5fb"/>
+      <path d="M30 68l8-13 8 13-8 13z" fill="#d8c6fa" stroke="#b6a0e0" stroke-width="2"/>
+      <path d="M112 69l7-12 7 12-7 12z" fill="#ffe2a9" stroke="#e6c27f" stroke-width="2"/>
+      <path d="M31 27l3 7 7 3-7 3-3 7-3-7-7-3 7-3zM116 22l3 7 7 3-7 3-3 7-3-7-7-3 7-3z" fill="#d5b9ef"/>
+      <circle cx="75" cy="88" r="4" fill="#f3a8ce"/><circle cx="57" cy="88" r="2.5" fill="#cbb4ec"/><circle cx="94" cy="88" r="2.5" fill="#cbb4ec"/>
+    </svg><span>love &amp; stardust</span>
+  </div>
+</div>
+
+    <div class="sanrio-gif-gallery compact"><div class="sanrio-gif-tile"><iframe src="https://tenor.com/embed/19353059" title="My Melody and Kuromi" loading="lazy" allowtransparency="true"></iframe></div><div class="sanrio-gif-tile"><iframe src="https://tenor.com/embed/23339145" title="Kuromi animated sticker" loading="lazy" allowtransparency="true"></iframe></div><div class="sanrio-gif-tile"><iframe src="https://tenor.com/embed/16074493694275332878" title="My Melody and Kuromi dancing" loading="lazy" allowtransparency="true"></iframe></div></div>
     <h2 id="st">กำลังตรวจสอบ</h2>
     <p class="sub" id="msg"></p>
     <div class="ring" id="ring" style="--p:0"><span id="pct">0%</span></div>
@@ -539,7 +669,48 @@ body{padding:20px}
 <div class="sanrio-sparkles"></div><div class="sanrio-orb pink"></div><div class="sanrio-orb purple"></div>
 <div class="sanrio-float f1">✿</div><div class="sanrio-float f2">♡</div>
 <div class="wrap sanrio-wrap">
-  <div class="sanrio-banner"><div class="banner-copy"><div class="banner-kicker">♡ backstage control room ♡</div><div class="banner-title">Admin dashboard</div><div class="banner-desc">A sweet little place to manage your video queue.</div></div><div class="sanrio-sticker"><iframe src="https://tenor.com/embed/10041990445162123468" title="My Melody and Kuromi animated sticker" loading="lazy" allowtransparency="true"></iframe></div></div>
+  <div class="sanrio-banner"><div class="banner-copy"><div class="banner-kicker">♡ backstage control room ♡</div><div class="banner-title">Admin dashboard</div><div class="banner-desc">A sweet little place to manage your video queue.</div></div><div class="sanrio-sticker"><iframe src="https://tenor.com/embed/16074493694275332878" title="My Melody and Kuromi animated sticker" loading="lazy" allowtransparency="true"></iframe></div></div>
+  
+<div class="static-art-strip" aria-label="Decorative pastel illustrations">
+  <div class="static-art-card">
+    <svg viewBox="0 0 150 112" role="img" aria-label="Pastel bunny illustration">
+      <ellipse cx="75" cy="94" rx="39" ry="7" fill="#e9d9f0"/>
+      <path d="M52 45C37 8 43 2 56 12c10 8 13 20 15 31M91 43c4-36 18-43 22-28 3 12-5 25-13 34" fill="#ffd7e8" stroke="#d99abf" stroke-width="2.5" stroke-linecap="round"/>
+      <path d="M54 43c-5-22-4-30 2-26 6 4 9 16 10 27M96 43c4-23 11-30 13-21 2 8-4 17-9 24" fill="#fff4f8"/>
+      <circle cx="75" cy="62" r="31" fill="#fff8fb" stroke="#e8b5d1" stroke-width="2.5"/>
+      <circle cx="64" cy="61" r="2.8" fill="#70566e"/><circle cx="86" cy="61" r="2.8" fill="#70566e"/>
+      <ellipse cx="55" cy="70" rx="6" ry="3.5" fill="#f5b4d0"/><ellipse cx="95" cy="70" rx="6" ry="3.5" fill="#f5b4d0"/>
+      <path d="M72 70q3 4 6 0" fill="none" stroke="#a9789d" stroke-width="2" stroke-linecap="round"/>
+      <path d="M97 39q12-13 22-2q-3 14-17 13q-9-2-5-11" fill="#ef9dc7" stroke="#d783b1" stroke-width="1.5"/>
+      <circle cx="109" cy="42" r="3" fill="#fff2fa"/>
+      <path d="M28 32l3 6 6 3-6 3-3 6-3-6-6-3 6-3z" fill="#e8b9f2"/>
+    </svg><span>sweet bunny</span>
+  </div>
+  <div class="static-art-card">
+    <svg viewBox="0 0 150 112" role="img" aria-label="Lavender jester kitten illustration">
+      <ellipse cx="75" cy="94" rx="39" ry="7" fill="#e4d9f3"/>
+      <path d="M49 45Q26 20 39 10q15-7 27 22Q82 4 101 12q15 8-1 34" fill="#51445f" stroke="#392f48" stroke-width="2.5"/>
+      <path d="M39 12q-3-10 7-8q8 2 12 17M101 14q8-13 14-5q4 8-7 18" fill="#d8c2f4" stroke="#51445f" stroke-width="2"/>
+      <circle cx="75" cy="63" r="31" fill="#f8f4ff" stroke="#b8a2d7" stroke-width="2.5"/>
+      <path d="M57 61q7-9 14 0M80 61q7-9 14 0" fill="none" stroke="#55465e" stroke-width="2.5" stroke-linecap="round"/>
+      <ellipse cx="55" cy="71" rx="6" ry="3.5" fill="#e8b8dc"/><ellipse cx="95" cy="71" rx="6" ry="3.5" fill="#e8b8dc"/>
+      <path d="M72 73q3 3 6 0" fill="none" stroke="#80658f" stroke-width="2" stroke-linecap="round"/>
+      <path d="M72 29l4-8 4 8-4 5z" fill="#ffb9dc" stroke="#fff" stroke-width="1"/>
+      <path d="M109 39l3 6 6 3-6 3-3 6-3-6-6-3 6-3z" fill="#d5c0f3"/>
+    </svg><span>midnight cutie</span>
+  </div>
+  <div class="static-art-card">
+    <svg viewBox="0 0 150 112" role="img" aria-label="Pastel candy and stars illustration">
+      <path d="M75 28c-18-17-39 5-21 22l21 22 21-22c18-17-3-39-21-22" fill="#ffc7e2" stroke="#e69dc6" stroke-width="2"/>
+      <path d="M75 39c-10-10-22 2-12 12l12 12 12-12c10-10-2-22-12-12" fill="#fff5fb"/>
+      <path d="M30 68l8-13 8 13-8 13z" fill="#d8c6fa" stroke="#b6a0e0" stroke-width="2"/>
+      <path d="M112 69l7-12 7 12-7 12z" fill="#ffe2a9" stroke="#e6c27f" stroke-width="2"/>
+      <path d="M31 27l3 7 7 3-7 3-3 7-3-7-7-3 7-3zM116 22l3 7 7 3-7 3-3 7-3-7-7-3 7-3z" fill="#d5b9ef"/>
+      <circle cx="75" cy="88" r="4" fill="#f3a8ce"/><circle cx="57" cy="88" r="2.5" fill="#cbb4ec"/><circle cx="94" cy="88" r="2.5" fill="#cbb4ec"/>
+    </svg><span>love &amp; stardust</span>
+  </div>
+</div>
+
   <div class="top">
     <div><b>หน้าแอดมิน</b></div>
     <div><span class="wk off" id="wk">กำลังเช็ก</span><a href="/">หน้าแรก</a><a href="/logout">ออกจากระบบ</a></div>
@@ -645,8 +816,50 @@ body{min-height:100vh;display:flex;align-items:center;justify-content:center;pad
 <div class="sanrio-sparkles"></div><div class="sanrio-orb pink"></div><div class="sanrio-orb purple"></div>
 <div class="sanrio-float f1">✿</div><div class="sanrio-float f2">♡</div><div class="sanrio-float f3">✦</div>
 <main class="card result-card sanrio-wrap">
+
+<div class="static-art-strip" aria-label="Decorative pastel illustrations">
+  <div class="static-art-card">
+    <svg viewBox="0 0 150 112" role="img" aria-label="Pastel bunny illustration">
+      <ellipse cx="75" cy="94" rx="39" ry="7" fill="#e9d9f0"/>
+      <path d="M52 45C37 8 43 2 56 12c10 8 13 20 15 31M91 43c4-36 18-43 22-28 3 12-5 25-13 34" fill="#ffd7e8" stroke="#d99abf" stroke-width="2.5" stroke-linecap="round"/>
+      <path d="M54 43c-5-22-4-30 2-26 6 4 9 16 10 27M96 43c4-23 11-30 13-21 2 8-4 17-9 24" fill="#fff4f8"/>
+      <circle cx="75" cy="62" r="31" fill="#fff8fb" stroke="#e8b5d1" stroke-width="2.5"/>
+      <circle cx="64" cy="61" r="2.8" fill="#70566e"/><circle cx="86" cy="61" r="2.8" fill="#70566e"/>
+      <ellipse cx="55" cy="70" rx="6" ry="3.5" fill="#f5b4d0"/><ellipse cx="95" cy="70" rx="6" ry="3.5" fill="#f5b4d0"/>
+      <path d="M72 70q3 4 6 0" fill="none" stroke="#a9789d" stroke-width="2" stroke-linecap="round"/>
+      <path d="M97 39q12-13 22-2q-3 14-17 13q-9-2-5-11" fill="#ef9dc7" stroke="#d783b1" stroke-width="1.5"/>
+      <circle cx="109" cy="42" r="3" fill="#fff2fa"/>
+      <path d="M28 32l3 6 6 3-6 3-3 6-3-6-6-3 6-3z" fill="#e8b9f2"/>
+    </svg><span>sweet bunny</span>
+  </div>
+  <div class="static-art-card">
+    <svg viewBox="0 0 150 112" role="img" aria-label="Lavender jester kitten illustration">
+      <ellipse cx="75" cy="94" rx="39" ry="7" fill="#e4d9f3"/>
+      <path d="M49 45Q26 20 39 10q15-7 27 22Q82 4 101 12q15 8-1 34" fill="#51445f" stroke="#392f48" stroke-width="2.5"/>
+      <path d="M39 12q-3-10 7-8q8 2 12 17M101 14q8-13 14-5q4 8-7 18" fill="#d8c2f4" stroke="#51445f" stroke-width="2"/>
+      <circle cx="75" cy="63" r="31" fill="#f8f4ff" stroke="#b8a2d7" stroke-width="2.5"/>
+      <path d="M57 61q7-9 14 0M80 61q7-9 14 0" fill="none" stroke="#55465e" stroke-width="2.5" stroke-linecap="round"/>
+      <ellipse cx="55" cy="71" rx="6" ry="3.5" fill="#e8b8dc"/><ellipse cx="95" cy="71" rx="6" ry="3.5" fill="#e8b8dc"/>
+      <path d="M72 73q3 3 6 0" fill="none" stroke="#80658f" stroke-width="2" stroke-linecap="round"/>
+      <path d="M72 29l4-8 4 8-4 5z" fill="#ffb9dc" stroke="#fff" stroke-width="1"/>
+      <path d="M109 39l3 6 6 3-6 3-3 6-3-6-6-3 6-3z" fill="#d5c0f3"/>
+    </svg><span>midnight cutie</span>
+  </div>
+  <div class="static-art-card">
+    <svg viewBox="0 0 150 112" role="img" aria-label="Pastel candy and stars illustration">
+      <path d="M75 28c-18-17-39 5-21 22l21 22 21-22c18-17-3-39-21-22" fill="#ffc7e2" stroke="#e69dc6" stroke-width="2"/>
+      <path d="M75 39c-10-10-22 2-12 12l12 12 12-12c10-10-2-22-12-12" fill="#fff5fb"/>
+      <path d="M30 68l8-13 8 13-8 13z" fill="#d8c6fa" stroke="#b6a0e0" stroke-width="2"/>
+      <path d="M112 69l7-12 7 12-7 12z" fill="#ffe2a9" stroke="#e6c27f" stroke-width="2"/>
+      <path d="M31 27l3 7 7 3-7 3-3 7-3-7-7-3 7-3zM116 22l3 7 7 3-7 3-3 7-3-7-7-3 7-3z" fill="#d5b9ef"/>
+      <circle cx="75" cy="88" r="4" fill="#f3a8ce"/><circle cx="57" cy="88" r="2.5" fill="#cbb4ec"/><circle cx="94" cy="88" r="2.5" fill="#cbb4ec"/>
+    </svg><span>love &amp; stardust</span>
+  </div>
+</div>
+
 <div class="banner-kicker">♡ a little video surprise ♡</div>
-<div class="result-art"><div class="halo"></div><iframe src="https://tenor.com/embed/10041990445162123468" title="My Melody and Kuromi" loading="lazy" allowtransparency="true"></iframe></div>
+<div class="result-art"><div class="halo"></div><iframe src="https://tenor.com/embed/16074493694275332878" title="My Melody and Kuromi" loading="lazy" allowtransparency="true"></iframe></div>
+<div class="sanrio-gif-gallery compact"><div class="sanrio-gif-tile"><iframe src="https://tenor.com/embed/19854851" title="My Melody and Kuromi" loading="lazy" allowtransparency="true"></iframe></div><div class="sanrio-gif-tile"><iframe src="https://tenor.com/embed/23339145" title="Kuromi" loading="lazy" allowtransparency="true"></iframe></div><div class="sanrio-gif-tile"><iframe src="https://tenor.com/embed/16074493694275332878" title="My Melody and Kuromi" loading="lazy" allowtransparency="true"></iframe></div></div>
 <h1>วิดีโอของคุณพร้อมแล้ว!</h1>
 <p class="sub">Your video is ready to download</p>
 <div class="file-name">{{ filename }}</div>
