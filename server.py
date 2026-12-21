@@ -154,6 +154,14 @@ li button{width:auto;background:#ffe0ea;color:#c2185b;border-radius:999px;paddin
 .toast.show{transform:translate(-50%,0)}
 .toast.ok{background:#2e8b6a}
 .toast.bad{background:#c2185b}
+.sanrio-float{
+  position:fixed;right:18px;bottom:14px;width:148px;z-index:30;
+  pointer-events:none;opacity:.96;filter:drop-shadow(0 8px 16px rgba(150,90,150,.18));
+}
+.sanrio-float img{display:block;width:100%;height:auto;object-fit:contain}
+@media(max-width:600px){
+  .sanrio-float{right:8px;bottom:8px;width:104px;opacity:.9}
+}
 """
 
 COMMON = """
@@ -314,6 +322,10 @@ async function loadQueue(){
 loadQueue();
 setInterval(loadQueue,5000);
 </script>
+<div class="sanrio-float" aria-hidden="true">
+  <img src="https://media1.tenor.com/m/i1xRGunBUMwAAAAd/my-melody-kuromi.gif"
+       alt="" loading="lazy" decoding="async">
+</div>
 </body></html>
 """
 
@@ -455,7 +467,11 @@ async function loadQueue(){
 poll();
 loadQueue();
 setInterval(loadQueue,4000);
-</script></body></html>
+</script><div class="sanrio-float" aria-hidden="true">
+  <img src="https://media1.tenor.com/m/i1xRGunBUMwAAAAd/my-melody-kuromi.gif"
+       alt="" loading="lazy" decoding="async">
+</div>
+</body></html>
 """
 
 
@@ -572,7 +588,11 @@ async function load(){
 }
 load();
 setInterval(load,8000);
-</script></body></html>
+</script><div class="sanrio-float" aria-hidden="true">
+  <img src="https://media1.tenor.com/m/i1xRGunBUMwAAAAd/my-melody-kuromi.gif"
+       alt="" loading="lazy" decoding="async">
+</div>
+</body></html>
 """
 
 
